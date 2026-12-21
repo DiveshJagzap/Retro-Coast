@@ -1,0 +1,20 @@
+{
+  "name": "retro-coast",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "smoke": "node tools/smoke.mjs",
+    "validate": "node tools/validate-data.mjs"
+  },
+  "dependencies": {
+    "three": "0.128.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0",
+    "jsdom": "^22.1.0"
+  }
+}

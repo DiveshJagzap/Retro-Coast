@@ -1,0 +1,98 @@
+import { CamC } from '../camera/camera.js';
+import { Save } from '../core/save.js';
+import { $ } from '../core/util.js';
+import { setQ } from '../engine/renderer.js';
+import { Controls } from '../input/controls.js';
+import { clearInput } from '../input/input.js';
+import { P } from '../player/player.js';
+import { ov } from '../ui/ui.js';
+import { Veh } from '../vehicles/vehicles.js';
+
+export const Game = {
+  paused: false,
+  playing: false,
+  ocean: null,
+  wanted: 0,
+  start(cont) {
+    if (!cont) Save.reset();
+    P.x = Save.d.x; P.z = Save.d.z;
+    if (!P.ok(P.x, P.z)) { P.x = 6; P.z = -12.5; }
+    CamC.x = P.x; CamC.z = P.z;
+    P.g.position.set(P.x, 0.12, P.z);
+    ov('none');
+    $('hud').style.display = 'block';
+    $('hint').style.display = Save.d.showHints ? 'block' : 'none';
+    if (P.veh) { P.veh.drv = false; P.veh = null; P.g.visible = true; }
+    Controls.set('walk');
+    clearInput();
+    this.playing = true;
+    this.paused = false;
+    this.hud();
+    setQ(Save.d.q);
+  },
+  use() {
+    if (!this.playing || this.paused) return;
+    if (P.veh) Veh.exit();
+    else { const v = Veh.near(); if (v) Veh.enter(v); }
+  },
+  prompt() {
+    const v = P.veh ? null : Veh.near();
+    const u = $('use'), p = $('pr'), sb = $('spdbox');
+    const on = !!(v || P.veh);
+    u.style.display = on ? 'block' : 'none';
+    if (P.veh) {
+      p.style.display = 'none';
+      sb.style.display = 'block';
+      const kmh = Math.round(Math.hypot(P.vx, P.vz) * 3.6);
+      const hp = Math.max(0, Math.round(P.veh.hp));
+      $('spd-val').textContent = String(kmh);
+      $('spd-name').textContent = P.veh.hp <= 0 ? 'WRECKED' : P.veh.name;
+      const bar = $('vhp-b');
+      bar.style.width = hp + '%';
+      bar.style.background = hp > 55 ? '#8be04e' : hp > 25 ? '#f9c74f' : '#e4572e';
+    } else {
+      sb.style.display = 'none';
+      p.style.display = on ? 'block' : 'none';
+      if (v) {
+        const t = 'E / USE: ENTER ' + v.name;
+        if (p.textContent !== t) p.textContent = t;
+      }
+    }
+  },
+  hud() {
+    $('cash').textContent = '$' + Save.d.cash;
+    document.querySelectorAll('#st i').forEach((e, i) => e.className = i < this.wanted ? 'on' : '');
+  },
+  pause(p) {
+    if (!this.playing) return;
+    this.paused = p;
+    if (p) clearInput();
+    ov(p ? 'pause' : 'none');
+    if (p) this.save();
+  },
+  save() {
+    Save.d.x = +P.x.toFixed(1);
+    Save.d.z = +P.z.toFixed(1);
+    Save.store();
+  },
+  title() {
+    this.paused = false;
+    this.playing = false;
+    clearInput();
+    if (P.veh) { P.veh.drv = false; P.veh = null; P.g.visible = true; }
+    $('use').style.display = $('pr').style.display = $('spdbox').style.display = 'none';
+    this.save();
+    Save.load();
+    ov('title');
+    $('hud').style.display = 'none';
+    $('ct').disabled = !Save.has;
+  }
+};
+
+export function fullscreen() {
+  const d = document.documentElement;
+  (d.requestFullscreen ? d.requestFullscreen() : Promise.reject())
+    .catch(() => {})
+    .then(() => { try { return screen.orientation.lock('landscape'); } catch (e) {} })
+    .catch(() => {});
+}

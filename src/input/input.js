@@ -1,0 +1,121 @@
+import { Save } from '../core/save.js';
+import { $ } from '../core/util.js';
+import { nextQ } from '../engine/renderer.js';
+import { Game } from '../game/game.js';
+import { uiSet } from '../ui/ui.js';
+import { Controls } from './controls.js';
+
+export const In = { k: {}, jx: 0, jy: 0, run: false };
+
+export function clearInput() {
+  In.k = {};
+  In.jx = 0;
+  In.jy = 0;
+  In.run = false;
+  const knob = $('knob');
+  if (knob) knob.style.transform = '';
+  document.querySelectorAll('.dn').forEach(el => el.classList.remove('dn'));
+}
+
+addEventListener('keydown', e => {
+  In.k[e.code] = 1;
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'Escape' || e.code === 'KeyP') Game.pause(!Game.paused);
+  else if (e.code === 'KeyE' || e.code === 'Enter') {
+    if (Game.playing && !Game.paused) Game.use();
+  } else if (e.code === 'KeyM') {
+    Save.d.mute = Save.d.mute ? 0 : 1;
+    uiSet(); Save.store();
+  } else if (e.code === 'KeyQ' && Game.playing) {
+    nextQ();
+  }
+});
+
+addEventListener('keyup', e => { In.k[e.code] = 0; });
+addEventListener('blur', clearInput);
+
+export function bindTouchControls() {
+  // Virtual Joystick (uses configurable deadzone)
+  const joy = $('joy'), knob = $('knob');
+  if (joy && knob) {
+    let id = null;
+    const mv = e => {
+      const r = joy.getBoundingClientRect(), R = r.width / 2, M = R * 0.6;
+      let dx = e.clientX - r.left - R, dy = e.clientY - r.top - R;
+      const l = Math.hypot(dx, dy), m = Math.min(l, M);
+      if (l > 0) { dx *= m / l; dy *= m / l; }
+      knob.style.transform = `translate(${dx}px,${dy}px)`;
+      const n = m / M;
+      const dz = Save.d.deadzone || 0.15;
+      In.jx = n < dz ? 0 : dx / M;
+      In.jy = n < dz ? 0 : -dy / M;
+    };
+    const end = e => {
+      if (e.pointerId === id) { id = null; In.jx = In.jy = 0; knob.style.transform = ''; }
+    };
+    joy.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; joy.setPointerCapture(id); Controls.haptic(6); mv(e); });
+    joy.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
+    joy.addEventListener('pointerup', end);
+    joy.addEventListener('pointercancel', end);
+    joy.addEventListener('lostpointercapture', end);
+  }
+
+  // D-Pad & Steer Arrow buttons (multitouch-safe, independent pointer tracking)
+  const dirState = { u: 0, d: 0, l: 0, r: 0 };
+  const syncDir = () => {
+    In.jx = (dirState.r ? 1 : 0) - (dirState.l ? 1 : 0);
+    In.jy = (dirState.u ? 1 : 0) - (dirState.d ? 1 : 0);
+  };
+  document.querySelectorAll('[data-dir]').forEach(b => {
+    let pid = null;
+    const dir = b.dataset.dir;
+    const down = e => {
+      e.preventDefault();
+      if (pid !== null) return;
+      pid = e.pointerId;
+      b.setPointerCapture(pid);
+      dirState[dir]++;
+      b.classList.add('dn');
+      Controls.haptic(6);
+      syncDir();
+    };
+    const up = e => {
+      if (e.pointerId !== pid) return;
+      pid = null;
+      dirState[dir] = Math.max(0, dirState[dir] - 1);
+      b.classList.remove('dn');
+      syncDir();
+    };
+    b.addEventListener('pointerdown', down);
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('lostpointercapture', up);
+  });
+
+  // Hold action buttons (RUN, GAS, REV, BRK)
+  document.querySelectorAll('[data-hold]').forEach(b => {
+    let pid = null;
+    const c = b.dataset.hold;
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (pid !== null) return;
+      pid = e.pointerId;
+      b.setPointerCapture(pid);
+      In.k[c] = 1;
+      b.classList.add('dn');
+      Controls.haptic(8);
+    });
+    const up = e => {
+      if (e.pointerId !== pid) return;
+      pid = null;
+      In.k[c] = 0;
+      b.classList.remove('dn');
+    };
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('lostpointercapture', up);
+  });
+}
+
+document.addEventListener('contextmenu', e => e.preventDefault());

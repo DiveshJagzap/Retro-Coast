@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#1b1024">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>RETRO COAST — KEY LENTO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<!-- Loading Screen -->
+<div id="loading" class="ov">
+  <div class="logo-card">
+    <h1>RETRO COAST</h1>
+    <div class="sub">KEY LENTO</div>
+  </div>
+  <div id="lbarw"><div id="lbar"></div></div>
+  <div id="ltxt">Loading...</div>
+</div>
+
+<!-- In-Game HUD -->
+<div id="hud">
+  <!-- Top Left: Clock + Minimap + FPS -->
+  <div id="tl">
+    <div id="tl-top">
+      <div id="clk">15:16</div>
+      <div id="fps" class="px">60 FPS</div>
+    </div>
+    <canvas id="mm" width="104" height="104"></canvas>
+  </div>
+
+  <!-- Top Right: Wanted Stars + Cash + Quick Buttons -->
+  <div id="tr">
+    <div id="st"><i></i><i></i><i></i><i></i><i></i><b id="cash">$0</b></div>
+    <div id="tr-btns">
+      <button id="q" title="Cycle Graphics Quality">HIGH</button>
+      <button id="snd" title="Toggle Sound">SND</button>
+      <button id="fs" title="Toggle Fullscreen">FULL</button>
+      <button id="mn" title="Pause Menu">MENU</button>
+    </div>
+  </div>
+
+  <!-- Top Center: Context Prompt / Speedometer -->
+  <div id="pr" class="px"></div>
+  <div id="spdbox" class="px">
+    <div id="spd-top"><b id="spd-val">0</b><span>KM/H</span><span id="spd-name">SEDAN</span></div>
+    <div id="vhp-w"><div id="vhp-b"></div></div>
+  </div>
+
+  <div id="toast" class="px"></div>
+
+  <!-- Left Touch Zone: Joystick OR D-Pad OR Steer Arrows -->
+  <div id="lctl" class="touch-zone">
+    <div id="joy"><div id="knob"></div></div>
+
+    <div id="dpad">
+      <button class="dp dp-u" data-dir="u" aria-label="Up">▲</button>
+      <button class="dp dp-l" data-dir="l" aria-label="Left">◀</button>
+      <button class="dp dp-r" data-dir="r" aria-label="Right">▶</button>
+      <button class="dp dp-d" data-dir="d" aria-label="Down">▼</button>
+    </div>
+
+    <div id="steer">
+      <button class="st-btn" data-dir="l" aria-label="Steer Left">◀</button>
+      <button class="st-btn" data-dir="r" aria-label="Steer Right">▶</button>
+    </div>
+  </div>
+
+  <!-- Right Touch Zone: Action Buttons -->
+  <div id="rctl" class="touch-zone">
+    <button id="use" class="act-use">USE</button>
+    <div id="rctl-main">
+      <button id="run" class="act-run" data-hold="ShiftLeft" data-modes="walk">RUN</button>
+      <button id="brk" class="act-brk" data-hold="Space" data-modes="drive">BRK</button>
+      <button id="rev" class="act-rev" data-hold="KeyS" data-modes="drive">REV</button>
+      <button id="gas" class="act-gas" data-hold="KeyW" data-modes="drive">GAS</button>
+    </div>
+  </div>
+
+  <div id="hint" class="px">Move: stick / WASD • E / USE: enter vehicle <button id="hx">OK</button></div>
+</div>
+
+<!-- Title Screen -->
+<div id="title" class="ov" style="display:flex">
+  <div class="panel-card title-card">
+    <div class="logo-card">
+      <h1>RETRO COAST</h1>
+      <div class="sub">KEY LENTO</div>
+    </div>
+    <div class="btn-col">
+      <button id="ng" class="btn-primary">NEW GAME</button>
+      <button id="ct" disabled>CONTINUE</button>
+      <button id="st2">SETTINGS</button>
+      <button id="cb">CONTROLS</button>
+    </div>
+    <div id="help" class="px help-inline">
+      MOVE: WASD / Arrows / Left Stick / D-Pad<br>
+      RUN: Shift / RUN / Gamepad A<br>
+      DRIVE: W/S or RT/LT, A/D steer, Space/B brake, E/X enter-exit<br>
+      PAUSE: Esc / P / Start / MENU button
+    </div>
+    <div class="ver-tag">v0.4.1 • KEY LENTO • RETRO GUI</div>
+  </div>
+</div>
+
+<!-- Pause Screen -->
+<div id="pause" class="ov">
+  <div class="panel-card">
+    <h2>PAUSED</h2>
+    <div class="btn-col">
+      <button id="rs" class="btn-primary">RESUME</button>
+      <button id="sg">SETTINGS</button>
+      <button id="rc">CONTROLS</button>
+      <button id="rr" class="btn-danger">RESET PROGRESS</button>
+      <button id="rt">TITLE SCREEN</button>
+    </div>
+    <div id="rconfirm" class="px confirm-box" style="display:none">
+      <div>Erase saved cash and position?</div>
+      <div class="btn-row">
+        <button id="rr-no">CANCEL</button>
+        <button id="rr-yes" class="btn-danger">ERASE</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tabbed Settings Screen -->
+<div id="set" class="ov">
+  <div class="panel-card wide-card">
+    <h2>SETTINGS</h2>
+    <div class="tabs" id="set-tabs">
+      <button class="tab on" data-tab="gfx">GRAPHICS</button>
+      <button class="tab" data-tab="ctl">CONTROLS</button>
+      <button class="tab" data-tab="aud">AUDIO</button>
+    </div>
+
+    <!-- Graphics Tab -->
+    <div class="tab-pane on" data-pane="gfx">
+      <div class="opt-grid">
+        <button id="sq"></button>
+        <button id="sa"></button>
+        <button id="sfps"></button>
+        <button id="smm"></button>
+      </div>
+      <label class="px sl"><span>FOV / ZOOM</span><input id="sf" type="range" min="70" max="130" step="5"><b id="sfv"></b></label>
+      <label class="px sl"><span>HUD SCALE</span><input id="su" type="range" min="75" max="125" step="5"><b id="suv"></b></label>
+    </div>
+
+    <!-- Controls Tab -->
+    <div class="tab-pane" data-pane="ctl">
+      <div class="opt-grid">
+        <button id="swlk"></button>
+        <button id="sdr"></button>
+        <button id="sc"></button>
+        <button id="stm"></button>
+        <button id="ssw"></button>
+        <button id="shapt"></button>
+        <button id="shnt"></button>
+      </div>
+      <label class="px sl"><span>BTN OPACITY</span><input id="sop" type="range" min="45" max="100" step="5"><b id="sopv"></b></label>
+      <label class="px sl"><span>DEADZONE</span><input id="sdz" type="range" min="5" max="35" step="5"><b id="sdzv"></b></label>
+    </div>
+
+    <!-- Audio Tab -->
+    <div class="tab-pane" data-pane="aud">
+      <div class="opt-grid">
+        <button id="sx"></button>
+        <button id="stest">TEST SOUND</button>
+      </div>
+      <label class="px sl"><span>MASTER</span><input id="sm" type="range" min="0" max="100"><b id="smv"></b></label>
+      <label class="px sl"><span>SFX</span><input id="ss" type="range" min="0" max="100"><b id="ssv"></b></label>
+      <label class="px sl"><span>AMBIENT</span><input id="sw" type="range" min="0" max="100"><b id="swv"></b></label>
+    </div>
+
+    <div class="btn-row">
+      <button id="sdef">DEFAULTS</button>
+      <button id="sb" class="btn-primary">BACK</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tabbed Controls Guide -->
+<div id="hlp" class="ov">
+  <div class="panel-card wide-card">
+    <h2>CONTROLS</h2>
+    <div class="tabs" id="hlp-tabs">
+      <button class="tab on" data-htab="touch">TOUCH</button>
+      <button class="tab" data-htab="kb">KEYBOARD</button>
+      <button class="tab" data-htab="pad">GAMEPAD</button>
+    </div>
+
+    <div class="htab-pane on px" data-hpane="touch">
+      <div class="ctrl-row"><b>MOVE</b><span>Left Stick or D-Pad (change in Settings)</span></div>
+      <div class="ctrl-row"><b>SPRINT</b><span>Hold RUN while walking</span></div>
+      <div class="ctrl-row"><b>ENTER / EXIT</b><span>Tap USE when near a vehicle</span></div>
+      <div class="ctrl-row"><b>DRIVE</b><span>GAS / REV / BRK + Stick or ◀ ▶ arrows</span></div>
+      <div class="ctrl-row"><b>MULTITOUCH</b><span>All buttons work at the same time</span></div>
+    </div>
+
+    <div class="htab-pane px" data-hpane="kb">
+      <div class="ctrl-row"><b>MOVE / STEER</b><span>WASD or Arrow Keys</span></div>
+      <div class="ctrl-row"><b>RUN</b><span>Left / Right Shift</span></div>
+      <div class="ctrl-row"><b>HANDBRAKE</b><span>Space</span></div>
+      <div class="ctrl-row"><b>ENTER / EXIT</b><span>E or Enter</span></div>
+      <div class="ctrl-row"><b>QUICK KEYS</b><span>Esc / P pause • M mute • Q quality</span></div>
+    </div>
+
+    <div class="htab-pane px" data-hpane="pad">
+      <div class="ctrl-row"><b>MOVE / STEER</b><span>Left Stick or D-Pad</span></div>
+      <div class="ctrl-row"><b>RUN</b><span>A / Cross</span></div>
+      <div class="ctrl-row"><b>GAS / REVERSE</b><span>RT / LT triggers (or Up / Down)</span></div>
+      <div class="ctrl-row"><b>HANDBRAKE</b><span>B / Circle</span></div>
+      <div class="ctrl-row"><b>ENTER / EXIT</b><span>X / Y (or Square / Triangle)</span></div>
+      <div class="ctrl-row"><b>PAUSE</b><span>Start / Menu button</span></div>
+    </div>
+
+    <button id="hb" class="btn-primary" style="width:100%">BACK</button>
+  </div>
+</div>
+
+<!-- Portrait Rotate Overlay -->
+<div id="rot" class="ov">
+  <div class="panel-card">
+    <h2>ROTATE DEVICE</h2>
+    <div style="font-size:13px">Retro Coast plays best in landscape mode.</div>
+    <div id="rh" style="font-size:11px;color:#555"></div>
+    <button id="rf" class="btn-primary">FULLSCREEN LANDSCAPE</button>
+  </div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+// Headless smoke test: bundles the game with a stub renderer, boots it in jsdom and checks core behaviour.
+import { build } from 'vite'; import { JSDOM } from 'jsdom'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+await build({ configFile: false, root, logLevel: 'error', resolve: { alias: [{ find: /^three$/, replacement: path.join(root, 'tools/three-stub.js') }] },
+  build: { outDir: '.smoke', emptyOutDir: true, minify: false, cssCodeSplit: false, lib: { entry: 'src/main.js', formats: ['iife'], name: 'RC', fileName: () => 'rc.js' } } });
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
+const dom = new JSDOM(html, { pretendToBeVisual: true, runScripts: 'outside-only', url: 'http://localhost/' }); const w = dom.window;
+const ctx = new Proxy({}, { get: (o, k) => k == 'measureText' ? () => ({ width: 5 }) : () => {}, set: () => true });
+w.HTMLCanvasElement.prototype.getContext = () => ctx; w.Element.prototype.setPointerCapture = () => {};
+let q = []; w.requestAnimationFrame = (f) => { q.push(f); return 1; };
+const errs = []; w.addEventListener('error', (e) => errs.push(String(e.error && e.error.stack || e.message)));
+const ce = w.console.error; w.console.error = (...a) => { errs.push('console.error ' + a.join(' ').slice(0, 200)); };
+const pump = async (n) => { for (let i = 0; i < n; i++) { const f = q; q = []; f.forEach((c) => c(performance.now() + i * 16)); await new Promise((r) => setTimeout(r, 0)); } };
+w.eval(fs.readFileSync(path.join(root, '.smoke/rc.js'), 'utf8'));
+const $ = (id) => w.document.getElementById(id), key = (c, d) => w.dispatchEvent(new w.KeyboardEvent(d ? 'keydown' : 'keyup', { code: c }));
+const res = []; const ok = (n, c, d = '') => { res.push(c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d ? ' - ' + d : '')); };
+for (let i = 0; i < 40 && !w.__rc; i++) await new Promise((r) => setTimeout(r, 30));
+ok('boot completes (loader finished)', !!w.__rc && $('loading').style.display === 'none');
+const G = w.__rc, D = G.debug; await pump(5); $('ng').click(); await pump(20);
+ok('new game starts', G.playing === true);
+const x0 = D.P.x; key('KeyD', 1); await pump(60); key('KeyD', 0); ok('player walks', Math.abs(D.P.x - x0) > 1, 'x ' + x0.toFixed(1) + ' -> ' + D.P.x.toFixed(1));
+ok('player position finite', isFinite(D.P.x) && isFinite(D.P.z));
+ok('vehicles spawned (>=20)', D.Veh.list.length >= 20, D.Veh.list.length + ' vehicles');
+const bad = D.Veh.list.filter((v) => { const r = v.s.W * .5; const ov = D.COL.some((c) => v.x > c.x0 - r && v.x < c.x1 + r && v.z > c.z0 - r && v.z < c.z1 + r); return ov || (v.boat ? D.land(v.x, v.z) : !D.walkable(v.x, v.z)); });
+ok('no vehicle spawns inside scenery or on invalid ground', bad.length === 0, bad.map((v) => v.name).join(','));
+ok('NPC count >= 34', D.NPC.list.length >= 34, D.NPC.list.length + '');
+const t0 = D.Veh.list.filter((v) => v.ai).map((v) => v.x); await pump(120); const t1 = D.Veh.list.filter((v) => v.ai).map((v) => v.x);
+ok('traffic moves', t1.some((x, i) => Math.abs(x - t0[i]) > 1));
+const pv = D.Veh.list.find((v) => !v.ai && !v.boat); D.P.x = pv.x; D.P.z = pv.z + pv.s.W / 2 + 1.2; await pump(2); G.use(); ok('player can enter a vehicle', D.P.veh === pv);
+const px = pv.x, pz = pv.z; key('KeyW', 1); await pump(150); key('KeyW', 0); ok('vehicle accelerates and moves', Math.hypot(pv.x - px, pv.z - pz) > 3, Math.hypot(pv.x - px, pv.z - pz).toFixed(1) + ' m');
+key('KeyS', 1); await pump(250); key('KeyS', 0); await pump(100); G.use(); ok('player can exit the vehicle', D.P.veh == null);
+G.save(); ok('progress saved to localStorage', !!w.localStorage.getItem('rcKL1'));
+ok('no runtime errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+fs.rmSync(path.join(root, '.smoke'), { recursive: true, force: true });
+process.exit(res.every(Boolean) ? 0 : 1);

@@ -1,0 +1,7 @@
+import { Save } from '../core/save.js';
+
+export const Aud={c:null,init(){if(this.c)return;try{const c=this.c=new(window.AudioContext||window.webkitAudioContext)();this.o=c.createOscillator();this.o.type='sawtooth';this.f=c.createBiquadFilter();this.f.type='lowpass';this.f.frequency.value=400;this.g=c.createGain();this.g.gain.value=0;this.o.connect(this.f);this.f.connect(this.g);this.g.connect(c.destination);this.o.start();const b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),dd=b.getChannelData(0);for(let i=0;i<dd.length;i++)dd[i]=Math.random()*2-1;const n=c.createBufferSource();n.buffer=b;n.loop=true;const nf=c.createBiquadFilter();nf.type='lowpass';nf.frequency.value=380;this.ag=c.createGain();n.connect(nf);nf.connect(this.ag);this.ag.connect(c.destination);n.start();this.amb()}catch(e){this.c=null}},
+ amb(){if(this.ag)this.ag.gain.value=Save.d.mute?0:.3*Save.d.vm*Save.d.va},
+ vol(){return Save.d.mute?0:Save.d.vm*Save.d.vs},
+ engine(on,sp){if(!this.c)return;const t=this.c.currentTime;this.o.frequency.setTargetAtTime(38+sp*6,t,.08);this.f.frequency.setTargetAtTime(300+sp*30,t,.1);this.g.gain.setTargetAtTime(on?.1*this.vol():0,t,.1)},
+ bump(s){if(!this.c)return;const c=this.c,t=c.currentTime,o=c.createOscillator(),g=c.createGain(),v=Math.max(.002,Math.min(.35,s*.03)*this.vol());o.type='square';o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(40,t+.2);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.25)}};

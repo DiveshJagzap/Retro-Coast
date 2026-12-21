@@ -1,0 +1,129 @@
+import { Aud } from '../audio/audio.js';
+import { Save } from '../core/save.js';
+import { $ } from '../core/util.js';
+import { nextQ, resize, setQ } from '../engine/renderer.js';
+import { Game, fullscreen } from '../game/game.js';
+import { Controls } from '../input/controls.js';
+import { bindTouchControls } from '../input/input.js';
+import { P } from '../player/player.js';
+import { CS, openSet, ov, toast, uiSet } from './ui.js';
+
+function bindTabs(containerId, btnAttr, paneAttr) {
+  const wrap = $(containerId);
+  if (!wrap) return;
+  wrap.querySelectorAll(`[${btnAttr}]`).forEach(btn => {
+    btn.onclick = () => {
+      Controls.haptic(5);
+      const target = btn.getAttribute(btnAttr);
+      wrap.querySelectorAll(`[${btnAttr}]`).forEach(b => b.classList.toggle('on', b === btn));
+      const card = wrap.parentElement;
+      card.querySelectorAll(`[${paneAttr}]`).forEach(p => {
+        p.classList.toggle('on', p.getAttribute(paneAttr) === target);
+      });
+    };
+  });
+}
+
+// Wires every DOM control (title, pause, tabbed settings, controls guide, HUD) to game systems.
+export function bindUI() {
+  bindTouchControls();
+  bindTabs('set-tabs', 'data-tab', 'data-pane');
+  bindTabs('hlp-tabs', 'data-htab', 'data-hpane');
+
+  $('ct').disabled = !Save.has;
+  $('ng').onclick = () => { Controls.haptic(10); Game.start(false); };
+  $('ct').onclick = () => { Controls.haptic(10); Game.start(true); };
+  $('cb').onclick = () => {
+    const h = $('help');
+    h.style.display = h.style.display === 'block' ? 'none' : 'block';
+  };
+  $('st2').onclick = () => openSet('title');
+  $('q').onclick = nextQ;
+  $('sg').onclick = () => openSet('pause');
+  $('rc').onclick = () => { Game.back = 'pause'; ov('hlp'); };
+  $('sb').onclick = $('hb').onclick = () => ov(Game.back);
+
+  // Graphics tab
+  $('sq').onclick = nextQ;
+  $('sa').onclick = () => { Save.d.auto = Save.d.auto ? 0 : 1; uiSet(); Save.store(); };
+  $('sfps').onclick = () => { Save.d.showFps = Save.d.showFps ? 0 : 1; uiSet(); Save.store(); };
+  $('smm').onclick = () => { Save.d.showMm = Save.d.showMm ? 0 : 1; uiSet(); Save.store(); };
+  $('sf').oninput = e => { Save.d.fov = +e.target.value; uiSet(); resize(); };
+  $('su').oninput = e => { Save.d.uiScale = +e.target.value / 100; uiSet(); resize(); };
+
+  // Controls tab
+  $('swlk').onclick = () => { Save.d.moveMode = Save.d.moveMode === 'dpad' ? 'stick' : 'dpad'; uiSet(); Save.store(); };
+  $('sdr').onclick = () => { Save.d.driveMode = Save.d.driveMode === 'arrows' ? 'stick' : 'arrows'; uiSet(); Save.store(); };
+  $('sc').onclick = () => { const d = Save.d; d.cs = CS[(CS.indexOf(d.cs) + 1) % CS.length]; uiSet(); resize(); Save.store(); };
+  $('stm').onclick = () => {
+    const order = ['auto', 'always', 'off'];
+    Save.d.touchMode = order[(order.indexOf(Save.d.touchMode || 'auto') + 1) % order.length];
+    uiSet(); Save.store();
+  };
+  $('ssw').onclick = () => { Save.d.swapSides = Save.d.swapSides ? 0 : 1; uiSet(); Save.store(); };
+  $('shapt').onclick = () => { Save.d.haptics = Save.d.haptics ? 0 : 1; Controls.haptic(12); uiSet(); Save.store(); };
+  $('shnt').onclick = () => {
+    Save.d.showHints = Save.d.showHints ? 0 : 1;
+    if (Save.d.showHints && Game.playing) $('hint').style.display = 'block';
+    uiSet(); Save.store();
+  };
+  $('sop').oninput = e => { Save.d.ctrlOpacity = +e.target.value / 100; uiSet(); };
+  $('sdz').oninput = e => { Save.d.deadzone = +e.target.value / 100; uiSet(); };
+
+  // Audio tab
+  $('sm').oninput = e => { Save.d.vm = +e.target.value / 100; uiSet(); };
+  $('ss').oninput = e => { Save.d.vs = +e.target.value / 100; uiSet(); };
+  $('sw').oninput = e => { Save.d.va = +e.target.value / 100; uiSet(); };
+  $('sx').onclick = $('snd').onclick = () => { Save.d.mute = Save.d.mute ? 0 : 1; uiSet(); Save.store(); };
+  $('stest').onclick = () => { Aud.init(); Aud.bump(6); Controls.haptic(10); toast('SOUND TEST'); };
+
+  // Save slider changes on release
+  ['sf', 'su', 'sop', 'sdz', 'sm', 'ss', 'sw'].forEach(i => $(i).onchange = () => Save.store());
+
+  // Reset settings to defaults (keeps cash/position)
+  $('sdef').onclick = () => {
+    Object.assign(Save.d, {
+      fov: 100, uiScale: 1, ctrlOpacity: 1, deadzone: 0.15,
+      moveMode: 'stick', driveMode: 'stick', swapSides: 0,
+      haptics: 1, showFps: 0, showMm: 1, showHints: 1,
+      touchMode: 'auto', cs: 1, auto: 1, vm: 0.8, vs: 0.8, va: 0.5, mute: 0
+    });
+    setQ('HIGH'); uiSet(); resize(); Save.store(); toast('SETTINGS RESET');
+  };
+
+  // HUD action buttons
+  $('use').addEventListener('pointerdown', e => { e.preventDefault(); Controls.haptic(10); Game.use(); });
+  addEventListener('pointerdown', () => Aud.init(), { once: true });
+
+  // Pause & inline reset confirmation (no native browser confirm popup)
+  $('mn').onclick = () => Game.pause(true);
+  $('rs').onclick = () => Game.pause(false);
+  $('rr').onclick = () => { $('rconfirm').style.display = 'flex'; };
+  $('rr-no').onclick = () => { $('rconfirm').style.display = 'none'; };
+  $('rr-yes').onclick = () => {
+    $('rconfirm').style.display = 'none';
+    Save.reset(); Game.wanted = 0; Game.hud();
+    P.x = 6; P.z = -12.5;
+    if (P.veh) { P.veh.drv = false; P.veh = null; P.g.visible = true; }
+    toast('PROGRESS ERASED');
+    Game.pause(false);
+  };
+  $('rt').onclick = () => Game.title();
+  $('hx').onclick = () => { $('hint').style.display = 'none'; Save.d.showHints = 0; Save.store(); };
+
+  // Device events
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('touchmove', e => { if (!e.target.closest('.ov')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('fullscreenchange', () => setTimeout(resize, 150));
+  if (!document.documentElement.requestFullscreen) {
+    $('fs').style.display = $('rf').style.display = 'none';
+    $('rh').textContent = 'Fullscreen is not available here. On iPhone: Share → Add to Home Screen.';
+  }
+  $('fs').onclick = fullscreen;
+  $('rf').onclick = fullscreen;
+  addEventListener('resize', resize);
+  addEventListener('orientationchange', () => setTimeout(resize, 200));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { Game.save(); if (Game.playing) Game.pause(true); } });
+
+  setQ(Save.d.q);
+}
