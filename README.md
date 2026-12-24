@@ -1,31 +1,31 @@
-# Retro Coast - Key Lento
+# Retro Coast — Key Lento
 
-Retro 16-bit style open-world browser game. Three.js r128, ES modules, Vite. Static hosting only.
+A growing 3D open-world browser game built with **Three.js r128**, **JavaScript ES Modules**, **Vite**, and the **Web Audio API**, targeting **realistic retro models** and smooth play across Android, iOS, and desktop browsers.
 
-## Run
-```
-npm install
+## Documentation
+- [`ROADMAP.md`](ROADMAP.md) — 20-stage open-world development plan and milestones
+- [`PROGRESS.md`](PROGRESS.md) — honest current status & verification matrix
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — module map, coordinate system, gaps, and target streaming design
+- [`CHANGELOG.md`](CHANGELOG.md) — release and stage history
+
+## Commands
+```bash
+npm install        # install Vite, Three.js, jsdom
 npm run dev        # local dev server
+npm run validate   # validate src/data/key-lento/ data files
+npm run smoke      # headless smoke test (jsdom + stub renderer)
 npm run build      # production build in dist/
-npm run preview    # serve the production build
-npm run smoke      # headless smoke test (jsdom, stub renderer)
+npm run preview    # serve dist/ locally
 ```
-Deploy: GitHub Pages (push to `main`; workflow in `.github/workflows/deploy.yml`) or Netlify (`netlify.toml`). `base` is `./`, so sub-paths work.
 
-## Layout (src/)
-- `main.js` boot + frame loop; `core/` util, save, loader, assets, errors; `config/` map, vehicles, quality, textures, lighting, assets
-- `engine/` renderer + procedural textures; `world/` geometry/collision, helpers, landmarks, world build, lighting
-- `player/`, `camera/`, `npc/`, `characters/`, `vehicles/` (models, physics, traffic), `input/`, `audio/`, `game/`, `ui/`
-- `public/assets/{textures,models,sprites,audio,fonts}` for external assets (listed in `config/assets.js`)
-- `legacy/` the original single-file prototype, for reference
+## Hosting
+- **GitHub Pages:** push to `main` (auto-deploys via `.github/workflows/deploy.yml`).
+- **Netlify:** configured via `netlify.toml`.
+- `vite.config.js` uses `base: './'` so sub-paths work cleanly.
 
-## Status
-Migrated from the single file by AST extraction; no gameplay was rewritten. Stage 1-3 content is preserved.
-
-Tested (headless, stub renderer): production build, dev-server module serving, and `npm run smoke` (boot, new game, walking, 24 valid vehicle spawns, 34 NPCs, traffic, enter/drive/exit, save, zero errors).
-NOT tested: real GPU rendering, touch controls, audio output, performance on phones.
-
-## Known limitations
-- Landmark coordinates are still inside `world/landmarks.js` builder functions, not a data file. Map constants are in `config/map.js`.
-- No area streaming, LOD or geometry merging yet (instancing and frustum culling are used). The module split is the groundwork for them.
-- No external assets yet: all textures are procedural. Fonts load from Google Fonts.
+## Layout
+- `src/data/key-lento/` — area data (roads, bridges, landmarks, spawns, NPCs, vegetation)
+- `src/` — modular engine, renderer, world builder, player, camera, vehicles, input, audio, retro GUI
+- `public/assets/` — external textures, models, sprites, audio, fonts (loaded with fallbacks)
+- `tools/` — headless validation and smoke tests
+- `legacy/` — original single-file reference prototype (not used in build)

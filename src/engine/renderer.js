@@ -4,14 +4,15 @@ import { Save } from '../core/save.js';
 import { $ } from '../core/util.js';
 import { uiSet } from '../ui/ui.js';
 
-export const rend = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
+// antialias:false + low internal resolution + CSS image-rendering:pixelated => crisp square pixels.
+export const rend = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance' });
 rend.shadowMap.enabled = true;
 rend.shadowMap.type = THREE.PCFSoftShadowMap;
 
 export const scene = new THREE.Scene();
-export const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 5, 140);
-export const hemi = new THREE.HemisphereLight(0xdfeaff, 0x7a6a50, 0.75);
-export const sun = new THREE.DirectionalLight(0xfff4dc, 1.1);
+export const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 5, 160);
+export const hemi = new THREE.HemisphereLight(0xcad8f8, 0x4f2b82, 0.58);
+export const sun = new THREE.DirectionalLight(0xfff0d4, 0.78);
 scene.add(hemi, sun, sun.target);
 
 sun.castShadow = true;
@@ -19,13 +20,27 @@ sun.shadow.bias = -0.002;
 sun.shadow.normalBias = 0.04;
 Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 200 });
 
+// Live render buffer dimensions used by 1-pixel camera snapping.
+export const renderState = { internalW: 480, internalH: 270, px: 2 };
+
 export function resize() {
-  const w = innerWidth, h = innerHeight, a = w / h;
-  rend.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5) * Q[Save.d.q].s);
-  rend.setSize(w, h, false);
+  const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), a = w / h;
+  const preset = Q[Save.d.q] || Q.HIGH;
+  const px = preset.px || 2;
+  const internalW = Math.max(160, Math.round(w / px));
+  const internalH = Math.max(90, Math.round(h / px));
+
+  renderState.px = px;
+  renderState.internalW = internalW;
+  renderState.internalH = internalH;
+
+  rend.setPixelRatio(1);
+  rend.setSize(internalW, internalH, false);
+
   const H = 19 * Save.d.fov / 100;
   cam.left = -H * a; cam.right = H * a; cam.top = H; cam.bottom = -H;
   cam.updateProjectionMatrix();
+
   const baseUi = Math.min(1.25, Math.max(0.68, h / 430));
   const st = document.documentElement.style;
   st.setProperty('--ui', String(baseUi * (Save.d.uiScale || 1)));

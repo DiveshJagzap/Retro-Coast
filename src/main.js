@@ -24,7 +24,7 @@ import { buildWorld } from './world/world.js';
 installErrorHandling();
 let last=0,tm=0,tl=0,tsv=0,tc=0;
 
-function frame(t){requestAnimationFrame(frame);const raw=(t-last)/1000||0,dt=Math.min(raw,.05);last=t;if(raw<.5)autoQ(raw);
+function frame(t){requestAnimationFrame(frame);const raw=(t-last)/1000||0,dt=Math.max(0,Math.min(raw,.05));last=t;if(raw>=0&&raw<.5)autoQ(raw);
  if(!Game.paused){if(Game.playing){Traffic.update(dt);P.update(dt);Game.prompt();Aud.engine(!!P.veh,P.veh?Math.hypot(P.vx,P.vz):0);tsv+=dt;if(tsv>10){tsv=0;Game.save()}}else P.g.position.y=.12;
   NPC.update(dt);Light.h=(Light.h+dt*1.2/60)%24;tl+=dt;if(tl>.25){tl=0;Light.set(Light.h)}tc+=dt;
   if(tc>.5){tc=0;const h=Light.h|0,m=(Light.h%1*60)|0;$('clk').textContent=(h<10?'0':'')+h+':'+(m<10?'0':'')+m}

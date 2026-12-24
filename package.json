@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "smoke": "node tools/smoke.mjs",
-    "validate": "node tools/validate-data.mjs"
+    "validate": "node tools/validate-data.mjs",
+    "check:stage2": "node tools/check-stage2.mjs"
   },
   "dependencies": {
     "three": "0.128.0"

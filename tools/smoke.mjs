@@ -10,7 +10,7 @@ w.HTMLCanvasElement.prototype.getContext = () => ctx; w.Element.prototype.setPoi
 let q = []; w.requestAnimationFrame = (f) => { q.push(f); return 1; };
 const errs = []; w.addEventListener('error', (e) => errs.push(String(e.error && e.error.stack || e.message)));
 const ce = w.console.error; w.console.error = (...a) => { errs.push('console.error ' + a.join(' ').slice(0, 200)); };
-const pump = async (n) => { for (let i = 0; i < n; i++) { const f = q; q = []; f.forEach((c) => c(performance.now() + i * 16)); await new Promise((r) => setTimeout(r, 0)); } };
+let vt = performance.now(); const pump = async (n) => { for (let i = 0; i < n; i++) { vt += 16; const f = q; q = []; f.forEach((c) => c(vt)); await new Promise((r) => setTimeout(r, 0)); } };
 w.eval(fs.readFileSync(path.join(root, '.smoke/rc.js'), 'utf8'));
 const $ = (id) => w.document.getElementById(id), key = (c, d) => w.dispatchEvent(new w.KeyboardEvent(d ? 'keydown' : 'keyup', { code: c }));
 const res = []; const ok = (n, c, d = '') => { res.push(c); console.log((c ? 'PASS ' : 'FAIL ') + n + (d ? ' - ' + d : '')); };

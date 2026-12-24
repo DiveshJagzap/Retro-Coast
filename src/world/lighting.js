@@ -3,11 +3,37 @@ import { STOPS } from '../config/lighting.js';
 import { PI } from '../core/util.js';
 import { hemi, scene, sun } from '../engine/renderer.js';
 
-export const c1=new THREE.Color(),c2=new THREE.Color(),sx=new THREE.Vector3();
+export const c1 = new THREE.Color(), c2 = new THREE.Color();
 
-export const Light={h:15+16/60,sunOff:new THREE.Vector3(30,40,25),
- set(h){let i=0;while(i<STOPS.length-2&&h>=STOPS[i+1][0])i++;const A=STOPS[i],B=STOPS[i+1],t=Math.min(1,Math.max(0,(h-A[0])/(B[0]-A[0]))),a=A[1],b=B[1];
-  c1.set(a[0]).lerp(c2.set(b[0]),t);scene.background=scene.background||new THREE.Color();scene.background.copy(c1);
-  sun.color.set(a[1]).lerp(c2.set(b[1]),t);sun.intensity=a[2]+(b[2]-a[2])*t;hemi.color.set(a[3]).lerp(c2.set(b[3]),t);hemi.intensity=a[4]+(b[4]-a[4])*t;
-  const an=(h-6)/12*PI;this.sunOff.set(-Math.cos(an)*42,Math.max(14,Math.sin(an)*45),24)},
- follow(x,z){sun.position.set(x+this.sunOff.x,this.sunOff.y,z+this.sunOff.z)}};
+export const Light = {
+  h: 15 + 16 / 60,
+  sunOff: new THREE.Vector3(30, 40, 25),
+  set(h) {
+    let i = 0;
+    while (i < STOPS.length - 2 && h >= STOPS[i + 1][0]) i++;
+    const A = STOPS[i], B = STOPS[i + 1];
+    const t = Math.min(1, Math.max(0, (h - A[0]) / (B[0] - A[0])));
+    const a = A[1], b = B[1];
+
+    c1.set(a[0]).lerp(c2.set(b[0]), t);
+    scene.background = scene.background || new THREE.Color();
+    scene.background.copy(c1);
+
+    sun.color.set(a[1]).lerp(c2.set(b[1]), t);
+    sun.intensity = a[2] + (b[2] - a[2]) * t;
+
+    hemi.color.set(a[3]).lerp(c2.set(b[3]), t);
+    hemi.intensity = a[4] + (b[4] - a[4]) * t;
+
+    // Interpolate purple-tinted shadow bounce ground color (stop index 5)
+    if (hemi.groundColor && a[5] !== undefined && b[5] !== undefined) {
+      hemi.groundColor.set(a[5]).lerp(c2.set(b[5]), t);
+    }
+
+    const an = (h - 6) / 12 * PI;
+    this.sunOff.set(-Math.cos(an) * 42, Math.max(14, Math.sin(an) * 45), 24);
+  },
+  follow(x, z) {
+    sun.position.set(x + this.sunOff.x, this.sunOff.y, z + this.sunOff.z);
+  }
+};

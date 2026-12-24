@@ -72,8 +72,8 @@ export function autoQ(r) {
       const fpsNow = Math.round(fn / fa);
       if (Save.d.showFps && $('fps')) $('fps').textContent = fpsNow + ' FPS';
       if (Game.playing && !Game.paused && Save.d.auto && fa >= 0.75) {
-        lw = fpsNow < 36 ? lw + 1 : 0;
-        if (lw >= 4) {
+        lw = fpsNow < 26 ? lw + 1 : 0;
+        if (lw >= 6) {
           lw = 0;
           if (Save.d.q !== 'LOW') {
             setQ(Save.d.q === 'HIGH' ? 'MEDIUM' : 'LOW');
