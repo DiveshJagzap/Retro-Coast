@@ -17,7 +17,8 @@ import { MM } from './ui/minimap.js';
 import { autoQ } from './ui/ui.js';
 import { Traffic } from './vehicles/traffic.js';
 import { Veh } from './vehicles/vehicles.js';
-import { COL, land, walkable } from './world/geometry.js';
+import { COL, colChunks, land, walkable } from './world/geometry.js';
+import { KEY_LENTO } from './data/key-lento/index.js';
 import { Light } from './world/lighting.js';
 import { buildWorld } from './world/world.js';
 
@@ -52,7 +53,7 @@ async function boot(){
     }],
     ['Binding controls',()=>bindUI()]
   ]);
-  window.__rc=Object.assign(Game,{debug:{P,Veh,Traffic,NPC,COL,walkable,land,Save}});
+  window.__rc=Object.assign(Game,{debug:{P,Veh,Traffic,NPC,COL,colChunks,roadGraph:KEY_LENTO.roadGraph,walkable,land,Save}});
   requestAnimationFrame(frame);
 }
 boot().catch(reportFatal);

@@ -23,12 +23,14 @@ export const NPC = {
       return g;
     };
 
+    const curveZ = KEY_LENTO.highwayZ || (() => 0);
     const w = cfg.wanderers;
     for (let i = 0; i < w.count; i++) {
       const lz = w.sidewalkZ[i % w.sidewalkZ.length];
       const x = rnd(w.xMin, w.xMax);
-      const g = mk(x, lz);
-      this.list.push({ g, lz, tx: rnd(w.xMin, w.xMax), idle: rnd(0, 3), sp: rnd(w.speedMin, w.speedMax), x, z: lz, mv: 1, xMin: w.xMin, xMax: w.xMax });
+      const z = curveZ(x) + lz;
+      const g = mk(x, z);
+      this.list.push({ g, lz, tx: rnd(w.xMin, w.xMax), idle: rnd(0, 3), sp: rnd(w.speedMin, w.speedMax), x, z, mv: 1, xMin: w.xMin, xMax: w.xMax });
     }
 
     cfg.standing.forEach(p => {
@@ -46,15 +48,18 @@ export const NPC = {
     });
   },
   update(dt) {
+    const curveZ = KEY_LENTO.highwayZ || (() => 0);
     for (const n of this.list) {
       if (!n.mv) continue;
       const g = n.g;
       if (n.idle > 0) { n.idle -= dt; swing(g, 0, 0); continue; }
       const d = n.tx - n.x;
-      if (Math.abs(d) < 0.3) { n.idle = rnd(1, 5); n.tx = rnd(n.xMin ?? -130, n.xMax ?? 130); continue; }
+      if (Math.abs(d) < 0.3) { n.idle = rnd(1, 5); n.tx = rnd(n.xMin ?? -210, n.xMax ?? 210); continue; }
       const s = Math.sign(d) * n.sp * dt;
       n.x += s;
+      n.z = curveZ(n.x) + n.lz;
       g.position.x = n.x;
+      g.position.z = n.z;
       g.rotation.y = d > 0 ? PI / 2 : -PI / 2;
       g.userData.ph += dt * n.sp * 4.5;
       swing(g, g.userData.ph, 0.7);

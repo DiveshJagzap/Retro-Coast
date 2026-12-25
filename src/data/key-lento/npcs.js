@@ -9,21 +9,25 @@ export const NPCS = {
     bodyScale: [[0.9, 1, 0.9], [1, 1, 1], [1.15, 0.95, 1.15]]
   },
   wanderers: {
-    count: 26,
+    count: 38,
     sidewalkZ: [10.2, -10.2],
-    xMin: -130,
-    xMax: 130,
+    xMin: -210,
+    xMax: 210,
     speedMin: 1.3,
-    speedMax: 2.1
+    speedMax: 2.2
   },
   standing: [
     { x: -4, z: -13, role: 'diner-patron' },
-    { x: 36, z: -14, role: 'shopper' },
-    { x: 46, z: -14, role: 'shopper' },
-    { x: -75, z: -13, role: 'station-customer' },
-    { x: 118, z: -13, role: 'bar-patron' },
-    { x: 30, z: 45, role: 'fruit-vendor' },
-    { x: 64, z: 36, role: 'officer-desk' }
+    { x: 44, z: -14, role: 'shopper' },
+    { x: 58, z: -14, role: 'shopper' },
+    { x: 72, z: -14, role: 'shopper' },
+    { x: -98, z: -13, role: 'station-customer' },
+    { x: 152, z: -13, role: 'bar-patron' },
+    { x: 56, z: 64, role: 'fruit-vendor' },
+    { x: 158, z: 39, role: 'officer-desk' },
+    { x: -20, z: -56, role: 'downtown-worker' },
+    { x: 158, z: -80, role: 'dock-hand' },
+    { x: -182, z: 30, role: 'trailer-resident' }
   ],
   special: [
     {

@@ -3,9 +3,9 @@ import { PI } from '../core/util.js';
 import { Pad } from '../input/controls.js';
 import { In } from '../input/input.js';
 import { Veh } from '../vehicles/vehicles.js';
-import { COL, elev, walkable } from '../world/geometry.js';
+import { elev, queryCols, walkable } from '../world/geometry.js';
 
-export const P={x:6,z:-12.5,vx:0,vz:0,yaw:0,g:null,ok(x,z,ig){if(!walkable(x,z))return false;for(const v of Veh.list){if(v===ig||v===this.veh)continue;const dx=x-v.x,dz=z-v.z,c=Math.cos(v.h),sn=Math.sin(v.h);if(Math.abs(dx*sn+dz*c)<v.s.L/2+.4&&Math.abs(dx*c-dz*sn)<v.s.W/2+.4)return false}const r=.45;for(const c of COL)if(x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r)return false;return true},
+export const P={x:6,z:-12.5,vx:0,vz:0,yaw:0,g:null,ok(x,z,ig){if(!walkable(x,z))return false;for(const v of Veh.list){if(v===ig||v===this.veh)continue;const dx=x-v.x,dz=z-v.z,c=Math.cos(v.h),sn=Math.sin(v.h);if(Math.abs(dx*sn+dz*c)<v.s.L/2+.4&&Math.abs(dx*c-dz*sn)<v.s.W/2+.4)return false}const r=.45,cols=queryCols(x,z,r);for(const c of cols)if(x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r)return false;return true},
  update(dt){Pad.read();Veh.step(dt);if(this.veh){const v=this.veh;this.x=v.x;this.z=v.z;this.vx=v.vx;this.vz=v.vz;this.yaw=v.h;return}const k=In.k;let x=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0)+In.jx+Pad.x,y=(k.KeyW||k.ArrowUp?1:0)-(k.KeyS||k.ArrowDown?1:0)+In.jy+Pad.y;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}
   const sp=(k.ShiftLeft||k.ShiftRight||Pad.run)?7.5:4.2,a=1-Math.exp(-12*dt);
   this.vx+=(.7071*(x-y)*sp-this.vx)*a;this.vz+=(-.7071*(x+y)*sp-this.vz)*a;

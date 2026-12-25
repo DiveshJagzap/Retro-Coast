@@ -2,6 +2,29 @@
 
 All notable changes to **RETRO COAST — KEY LENTO** are recorded here.
 
+## [0.5.0] — 2026-12-24 (Stage 3: Expanded Key Lento Map, 128 m Spatial Chunking & Lane Splines)
+### Added
+- `src/data/key-lento/splines.js` — headless road lane spline graph (`96` directed segments, `18` nodes, `48` quadratic Bezier curved intersection turns) with `sampleQuadBezier()`, `samplePolyline()`, `buildRoadGraph()`, and `getNextSegments()`.
+- `src/world/chunks.js` — `128 m` spatial `ChunkGrid` for deduplicated per-chunk collision & nogo lookup.
+- Expanded Key Lento districts: 4-shop strip mall (`THRIFT`, `PAWN`, `VIDEO`, `LAUNDRY`), `north-downtown-block` (5 buildings), `trailer-park-spur` side street (8 trailers), 12 residential houses + 4 `waterfront-stilt-houses`, fenced marina `boatYard` (`SHRIMP & BOATS`), expanded `marina` piers over water, `beach-drop-zone`, and connected `fishHouse` walkway.
+### Changed
+- `src/data/key-lento/roads.js` — expanded island to `620 × 272 m` (`rx: 310, rz: 136`, `oceanW: 1120, oceanD: 760`), added smooth curved main highway (`highwayZ`, `highwaySlope`), 6 cross streets, coastal/loop roads, and repositioned bridges.
+- `src/world/world.js` — builds curved highway ribbon, medians, yellow double center lines, dashes, and sidewalks; rebuilds `colChunks` / `nogoChunks`.
+- `src/world/geometry.js`, `src/player/player.js`, `src/vehicles/vehicles.js` — switched player/vehicle collision checks to `queryCols()` spatial chunk lookup and dynamic ocean bounds.
+- `src/vehicles/traffic.js` & `src/npc/npc.js` — aligned highway traffic and sidewalk wanderers to `highwayZ(x)` with tangent headings; expanded to `36` vehicles and `50` NPCs.
+- `src/ui/minimap.js` — rescaled offscreen minimap (`0.5 px/m`) to show the full ~2× island, curved highway, boat yard, and drop zone.
+- `tools/validate-data.mjs` — expanded to `13` checks covering `~2×` scale, curved highway, landmarks, `roadGraph`, `ChunkGrid`, and water placements.
+
+## [0.4.5] — 2026-12-24 (Stage 2 Polish & GitHub Pages Push)
+### Added
+- `public/favicon.svg` linked in `index.html` (`./favicon.svg`).
+### Changed
+- `src/config/lighting.js` & `src/engine/renderer.js` — tuned daylight/sunset sun intensity (`D: 0.78`, `G: 0.74`) and deepened cool-violet purple shadow bounce (`0x4f2b82`).
+- `src/ui/ui.js` — softened `AUTO Q` drop threshold (`fpsNow < 26`, `lw >= 6`).
+- `src/main.js` & `tools/smoke.mjs` — clamped `dt >= 0` and switched smoke pump to monotonic virtual clock.
+### Removed
+- Duplicate `retro-coast-stage2.zip` from repo root.
+
 ## [0.4.4] — 2026-12-22 (Stage 2: Pixel-Snapped 2.5D Rendering Pipeline)
 ### Added
 - `src/camera/pixelSnap.js` — pure-math `computeOrthoBasis()` and `snapTargetToGrid()` for 1-pixel orthographic camera snapping (anti-shimmer).

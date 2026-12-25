@@ -4,7 +4,7 @@ import { scene } from '../engine/renderer.js';
 import { TM } from '../engine/textures.js';
 import { Game } from '../game/game.js';
 import { car } from '../vehicles/models.js';
-import { COL, LM, walk } from './geometry.js';
+import { COL, LM, NOGO, walk } from './geometry.js';
 import { EM, box, door, hip, inst, lot, plane, sign, wins } from './helpers.js';
 
 export function diner(d = KEY_LENTO.landmarks.diner) {
@@ -42,8 +42,8 @@ export function gas(d = KEY_LENTO.landmarks.gas) {
 export function mall(d = KEY_LENTO.landmarks.mall) {
   d.shops.forEach((shop, i) => {
     const x = d.startX + i * d.spacing;
-    box(9, 4.4, 8, shop.color, x, 0, d.z, { c: 1 });
-    box(9.2, 0.5, 1.8, 0xf4efe6, x, 3, d.z + 4.8, { e: 0 });
+    box(d.spacing - 0.1, 4.4, 8, shop.color, x, 0, d.z, { c: 1 });
+    box(d.spacing + 0.1, 0.5, 1.8, 0xd9cfb8, x, 3, d.z + 4.8, { e: 1 });
     sign(shop.name, '#1b1024', '#f4efe6', 6, 1.2, x, 5.0, d.z + 4.05);
     wins(1, 0, 3.2, 1.6, x - 1.4, 1.9, d.z + 4.03);
     door(x + 2.8, 1.1, d.z + 4.03);
@@ -65,8 +65,8 @@ export function police(d = KEY_LENTO.landmarks.police) {
   wins(2, 3, 2, 1.4, x - 1, 2.6, z + dp / 2 + 0.03);
   lot(d.lot.x, d.lot.z, d.lot.w, d.lot.d, d.lot.stalls);
   d.cruisers.forEach(c => car(c.x, c.z, 0, c.rotY, 1));
-  box(0.3, 4, 0.3, 0x1b1024, x - 8, 0, 30, { c: 1, e: 0 });
-  box(0.8, 0.4, 0.8, 0xfff2a0, x - 8, 4, 30, { e: 0 });
+  box(0.3, 4, 0.3, 0x1b1024, x - 8, 0, z + 6, { c: 1, e: 0 });
+  box(0.8, 0.4, 0.8, 0xfff2a0, x - 8, 4, z + 6, { e: 0 });
   LM.push([x, z, d.mapColor]);
 }
 
@@ -82,7 +82,22 @@ export function bar(d = KEY_LENTO.landmarks.bar) {
   LM.push([x, z, d.mapColor]);
 }
 
+export function downtown(d = KEY_LENTO.landmarks.downtown) {
+  if (!d) return;
+  d.buildings.forEach(b => {
+    box(b.w, b.h, b.d, b.wall, b.x, 0, b.z, { c: 1 });
+    box(b.w + 0.5, 0.6, b.d + 0.5, b.trim, b.x, b.h, b.z);
+    if (b.sign) sign(b.sign, '#f4efe6', '#1b1024', Math.min(8, b.w * 0.7), 1.3, b.x, b.h - 1.2, b.z + b.d / 2 + 0.08);
+    wins(3, b.w / 3.6, 1.8, 1.4, b.x, 2.4, b.z + b.d / 2 + 0.04);
+    if (b.h > 7) wins(3, b.w / 3.6, 1.8, 1.4, b.x, 5.0, b.z + b.d / 2 + 0.04);
+    door(b.x, 1.1, b.z + b.d / 2 + 0.04, b.trim);
+  });
+  if (d.lot) lot(d.lot.x, d.lot.z, d.lot.w, d.lot.d, d.lot.stalls);
+  if (d.mapMarker) LM.push([d.mapMarker.x, d.mapMarker.z, d.mapMarker.color]);
+}
+
 export function misc(area = KEY_LENTO) {
+  const curveZ = area.roads.highway.curveZ || (() => 0);
   const wt = area.landmarks.waterTower;
   [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]].forEach(p => box(0.4, 8, 0.4, 0x6b7a80, wt.x + p[0], 0, wt.z + p[1], { e: 0 }));
   COL.push({ x0: wt.x - 2, x1: wt.x + 2, z0: wt.z - 2, z1: wt.z + 2 });
@@ -103,17 +118,20 @@ export function misc(area = KEY_LENTO) {
 
   const bn = area.roads.benches;
   for (let x = bn.xStart; x < bn.xEnd; x += bn.step) {
-    box(2, 0.5, 0.6, 0x8c6236, x, 0.2, bn.z, { t: 'wood' });
-    box(0.6, 0.9, 0.6, 0x2e6f4a, x + 4, 0.1, bn.z);
+    if (area.crossStreetsX.some(c => Math.abs(x - c) < 7)) continue;
+    const bz = curveZ(x) + bn.z;
+    box(2, 0.5, 0.6, 0x8c6236, x, 0.2, bz, { t: 'wood' });
+    box(0.6, 0.9, 0.6, 0x2e6f4a, x + 4, 0.1, bz);
   }
 
   const sl = area.roads.streetlights;
   const poles = [], heads = [];
   for (let x = sl.xStart; x < sl.xEnd; x += sl.step) {
+    const hz = curveZ(x);
     [-1, 1].forEach(k => {
       if (area.crossStreetsX.some(c => Math.abs(x - c) < sl.minCrossGap)) return;
-      poles.push([x, 2.5, k * sl.zOffset, 1, 1]);
-      heads.push([x, 5.1, k * sl.zOffset, 1, 1]);
+      poles.push([x, 2.5, hz + k * sl.zOffset, 1, 1]);
+      heads.push([x, 5.1, hz + k * sl.zOffset, 1, 1]);
     });
   }
   inst(new THREE.CylinderGeometry(0.1, 0.12, 5, 5), 0x3a3a44, poles);
@@ -122,8 +140,10 @@ export function misc(area = KEY_LENTO) {
   const pl = area.roads.powerLines;
   const pts = [];
   for (let x = pl.xStart; x < pl.xEnd; x += pl.step) {
-    pts.push(x, pl.height, pl.z, x + pl.step, pl.height, pl.z);
-    box(0.3, pl.height, 0.3, 0x6b4a2a, x, 0, pl.z, { e: 0 });
+    const z0 = curveZ(x) + pl.z;
+    const z1 = curveZ(x + pl.step) + pl.z;
+    pts.push(x, pl.height, z0, x + pl.step, pl.height, z1);
+    box(0.3, pl.height, 0.3, 0x6b4a2a, x, 0, z0, { e: 0 });
   }
   const lg = new THREE.BufferGeometry();
   lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -137,7 +157,7 @@ export function houses(d = KEY_LENTO.landmarks.houses) {
     wins(2, hs.w / 2.4, 1.3, 1.2, hs.x, 1.9, hs.z + hs.d / 2 + 0.03);
     door(hs.x - hs.w * 0.3, 1.1, hs.z + hs.d / 2 + 0.03);
     plane(1.4, 4, 'concrete', 0xffffff, hs.x - hs.w * 0.3, 0.08, hs.z + hs.d / 2 + 2);
-    box(hs.w + 2, 0.7, 0.15, 0xffffff, hs.x, 0, hs.z + hs.d / 2 + 4, { e: 0 });
+    box(hs.w + 2, 0.7, 0.15, 0xd9cfb8, hs.x, 0, hs.z + hs.d / 2 + 4, { e: 0 });
     box(0.4, 0.9, 0.4, 0x2a6fdb, hs.x + hs.w * 0.4, 0, hs.z + hs.d / 2 + 3, { e: 0 });
     box(1.2, 0.8, 1.2, 0x3f8a36, hs.x - hs.w * 0.45, 0, hs.z + hs.d / 2 + 1.2, { e: 0 });
   });
@@ -145,57 +165,102 @@ export function houses(d = KEY_LENTO.landmarks.houses) {
   if (d.mapMarker) LM.push([d.mapMarker.x, d.mapMarker.z, d.mapMarker.color]);
 }
 
-export function trailers(d = KEY_LENTO.landmarks.trailers) {
-  d.items.forEach(tr => {
-    box(8, 2.8, 4, tr.color, tr.x, 0, d.z, { c: 1 });
-    box(8.5, 0.3, 4.5, 0xaeb8be, tr.x, 2.8, d.z, { t: 'metal' });
-    wins(2, 3, 1.4, 1, tr.x, 1.8, d.z + 2.03);
-    door(tr.x + 2.8, 1.1, d.z + 2.03, 0xffffff);
-    box(1.6, 0.4, 1, 0x8c6236, tr.x + 2.8, 0, d.z + 2.6, { t: 'wood', e: 0 });
-    if (tr.ac) box(1.2, 0.6, 1.2, 0x6b7a80, tr.x - 3, 0, d.z + 3, { e: 0 });
+export function stiltHouses(d = KEY_LENTO.landmarks.stiltHouses) {
+  if (!d) return;
+  d.items.forEach(sh => {
+    box(sh.deckW, 0.35, sh.deckD, 0x8c6236, sh.x, 1.1, sh.z, { t: 'wood', u: [2, 2] });
+    walk(sh.x, sh.z, sh.deckW / 2, sh.deckD / 2, 0, 1.45);
+    [[-sh.deckW / 2 + 0.6, -sh.deckD / 2 + 0.6], [sh.deckW / 2 - 0.6, -sh.deckD / 2 + 0.6], [-sh.deckW / 2 + 0.6, sh.deckD / 2 - 0.6], [sh.deckW / 2 - 0.6, sh.deckD / 2 - 0.6]].forEach(p => {
+      box(0.45, 2.2, 0.45, 0x6b4a2a, sh.x + p[0], -1.0, sh.z + p[1], { e: 0 });
+    });
+    const bw = sh.deckW - 2.6, bd = sh.deckD - 2.6;
+    box(bw, 3.2, bd, sh.wall, sh.x, 1.45, sh.z - 0.4, { c: 1 });
+    hip(bw + 0.8, bd + 0.8, 2.0, sh.roof, sh.x, 4.65, sh.z - 0.4);
+    wins(2, bw / 2.6, 1.3, 1.1, sh.x, 3.1, sh.z - 0.4 + bd / 2 + 0.03);
+    door(sh.x, 2.55, sh.z - 0.4 + bd / 2 + 0.03, 0xf4efe6);
   });
   if (d.mapMarker) LM.push([d.mapMarker.x, d.mapMarker.z, d.mapMarker.color]);
+}
+
+export function trailers(d = KEY_LENTO.landmarks.trailers) {
+  d.items.forEach(tr => {
+    const tz = tr.z ?? d.z;
+    box(8, 2.8, 4, tr.color, tr.x, 0, tz, { c: 1 });
+    box(8.5, 0.3, 4.5, 0xaeb8be, tr.x, 2.8, tz, { t: 'metal' });
+    wins(2, 3, 1.4, 1, tr.x, 1.8, tz + 2.03);
+    door(tr.x + 2.8, 1.1, tz + 2.03, 0xffffff);
+    box(1.6, 0.4, 1, 0x8c6236, tr.x + 2.8, 0, tz + 2.6, { t: 'wood', e: 0 });
+    if (tr.ac) box(1.2, 0.6, 1.2, 0x6b7a80, tr.x - 3, 0, tz + 3, { e: 0 });
+  });
+  if (d.mapMarker) LM.push([d.mapMarker.x, d.mapMarker.z, d.mapMarker.color]);
+}
+
+export function dropZone(d = KEY_LENTO.landmarks.dropZone) {
+  if (!d) return;
+  const g = new THREE.RingGeometry(d.r - 1.2, d.r, 24).rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff5fa2, transparent: true, opacity: 0.72 }));
+  m.position.set(d.x, 0.14, d.z);
+  scene.add(m);
+  NOGO.push({ x0: d.x - d.r, x1: d.x + d.r, z0: d.z - d.r, z1: d.z + d.r });
+  LM.push([d.x, d.z, d.mapColor]);
 }
 
 export function fishHouse(d = KEY_LENTO.landmarks.fishHouse) {
   const { x, z, deckW, deckD } = d;
   box(deckW, 0.4, deckD, 0x8c6236, x, 0.9, z, { t: 'wood', u: [2, 2] });
   walk(x, z, deckW / 2, deckD / 2, 0, 1.3);
-  [[-6, -5], [6, -5], [-6, 5], [6, 5], [0, 0]].forEach(p => box(0.5, 3, 0.5, 0x6b4a2a, x + p[0], -2.2, z + p[1], { e: 0 }));
+  [[-deckW / 2 + 1, -deckD / 2 + 1], [deckW / 2 - 1, -deckD / 2 + 1], [-deckW / 2 + 1, deckD / 2 - 1], [deckW / 2 - 1, deckD / 2 - 1], [0, 0]].forEach(p => {
+    box(0.5, 3, 0.5, 0x6b4a2a, x + p[0], -2.2, z + p[1], { e: 0 });
+  });
   box(8, 3.5, 7, 0x1fb5a8, x, 1.3, z - 0.5, { c: 1 });
   box(8.8, 0.4, 7.8, 0xaeb8be, x, 4.8, z - 0.5, { t: 'metal' });
   sign('FISH HOUSE', '#f4efe6', '#1b1024', 6, 1.3, x, 6.1, z + 3.3);
   wins(2, 3, 1.6, 1.3, x, 3, z + 3.03);
   door(x, 2.4, z + 3.03, 0xf4efe6);
-  box(2.6, 0.3, 6, 0x8c6236, x, 0.6, -39, { t: 'wood', e: 0 }); walk(x, -39, 1.3, 3, 0, 0.9);
-  box(3, 0.3, 9, 0x8c6236, x, 0.25, -62, { t: 'wood', e: 0 }); walk(x, -62, 1.5, 4.5, 0, 0.4);
-  box(0.3, 1.5, 0.3, 0x6b4a2a, x - 1.4, 0, -66, { e: 0 });
-  box(0.3, 1.5, 0.3, 0x6b4a2a, x + 1.4, 0, -66, { e: 0 });
-  box(0.5, 0.5, 0.5, 0xfff2a0, x, 1.9, -66, { e: 0 });
+  // Connecting walkway from fish house back toward cross street/shore
+  const wx = d.walkwayX ?? x;
+  const wz = d.walkwayZ ?? z + 11;
+  box(3.2, 0.3, 24, 0x8c6236, wx, 0.55, wz, { t: 'wood', e: 0 });
+  walk(wx, wz, 1.6, 12, 0, 0.85);
+  box(26, 0.3, 3.2, 0x8c6236, (x + wx) / 2, 0.55, z + 4, { t: 'wood', e: 0 });
+  walk((x + wx) / 2, z + 4, 13, 1.6, 0, 0.85);
   LM.push([x, z, d.mapColor]);
 }
 
 export function marina(d = KEY_LENTO.landmarks.marina) {
+  if (d.boatYard) {
+    const by = d.boatYard;
+    plane(by.w, by.d, 'concrete', 0xffffff, by.x, 0.07, by.z);
+    NOGO.push({ x0: by.x - by.w / 2, x1: by.x + by.w / 2, z0: by.z - by.d / 2, z1: by.z + by.d / 2 });
+    // Simple fenced perimeter walls with front gate gap
+    box(by.w, 1.8, 0.3, 0x8a9aa5, by.x, 0, by.z - by.d / 2, { c: 1, e: 0 });
+    box(0.3, 1.8, by.d, 0x8a9aa5, by.x - by.w / 2, 0, by.z, { c: 1, e: 0 });
+    box(0.3, 1.8, by.d, 0x8a9aa5, by.x + by.w / 2, 0, by.z, { c: 1, e: 0 });
+    box(by.w * 0.35, 1.8, 0.3, 0x8a9aa5, by.x - by.w * 0.325, 0, by.z + by.d / 2, { c: 1, e: 0 });
+    box(by.w * 0.35, 1.8, 0.3, 0x8a9aa5, by.x + by.w * 0.325, 0, by.z + by.d / 2, { c: 1, e: 0 });
+    box(9, 3.6, 6, 0x2e6f7a, by.x + 12, 0, by.z - 2, { c: 1 });
+    sign(by.signText || 'BOAT YARD', '#f4efe6', '#1b1024', 8, 1.3, by.x + 12, 4.6, by.z + 1.1);
+  }
   d.piers.forEach(p => {
     box(p.w, 0.3, p.d, 0x8c6236, p.x, 0, p.z, { t: 'wood', e: 0, u: [1, 5] });
     walk(p.x, p.z, p.w / 2, p.d / 2, 0, 0.3);
     for (let z = p.z - p.d / 2 + 1; z < p.z + p.d / 2; z += 4) [-1.2, 1.2].forEach(k => box(0.3, 1, 0.3, 0x4a3420, p.x + k, 0, z, { e: 0 }));
     box(0.4, 0.4, 0.4, 0x2ee6a8, p.x, 0.3, p.z - p.d / 2 + 0.5, { e: 0 });
-    box(2, 0.6, 4.6, p.boatColor, p.x + 3.2, -0.4, p.z - 1.5, {});
-    box(1.2, 0.7, 1.6, 0xf9c74f, p.x + 3.2, 0.2, p.z - 0.5, { e: 0 });
+    box(2, 0.6, 4.6, p.boatColor, p.x + 3.2, -0.4, p.z - 2.5, {});
+    box(1.2, 0.7, 1.6, 0xf9c74f, p.x + 3.2, 0.2, p.z - 1.5, { e: 0 });
   });
   if (d.mapMarker) LM.push([d.mapMarker.x, d.mapMarker.z, d.mapMarker.color]);
 }
 
 export function seaplane(d = KEY_LENTO.landmarks.seaplanePier) {
-  const { pier, plane } = d;
+  const { pier, plane: pl } = d;
   box(pier.w, 0.3, pier.d, 0x8c6236, pier.x, 0, pier.z, { t: 'wood', e: 0, u: [6, 1] });
   walk(pier.x, pier.z, pier.w / 2, pier.d / 2, 0, 0.3);
-  for (let x = pier.x - 9; x < pier.x + 11; x += 5) box(0.3, 1, 0.3, 0x4a3420, x, 0, pier.z + 1.4, { e: 0 });
-  box(0.4, 0.4, 0.4, 0x2ee6a8, pier.x + 11, 0.3, pier.z, { e: 0 });
+  for (let x = pier.x - pier.w / 2 + 2; x < pier.x + pier.w / 2; x += 5) box(0.3, 1, 0.3, 0x4a3420, x, 0, pier.z + 1.4, { e: 0 });
+  box(0.4, 0.4, 0.4, 0x2ee6a8, pier.x + pier.w / 2, 0.3, pier.z, { e: 0 });
   const g = new THREE.Group();
-  g.position.set(plane.x, plane.y, plane.z);
-  g.rotation.y = plane.rotY;
+  g.position.set(pl.x, pl.y, pl.z);
+  g.rotation.y = pl.rotY;
   scene.add(g);
   Game.plane = g;
   box(1.4, 1.3, 6.5, 0xf4efe6, 0, 0.5, 0, { p: g });

@@ -4,7 +4,7 @@ import { Controls, Pad } from '../input/controls.js';
 import { In } from '../input/input.js';
 import { P } from '../player/player.js';
 import { toast } from '../ui/ui.js';
-import { COL, drivable, water } from '../world/geometry.js';
+import { drivable, queryCols, water } from '../world/geometry.js';
 
 export const Veh={list:[],
  near(){let b=null,d=3.6;for(const v of this.list){const e=Math.hypot(P.x-v.x,P.z-v.z)-v.s.L*.3;if(e<d){d=e;b=v}}return b},
@@ -24,7 +24,7 @@ export const Veh={list:[],
   if(d&&th&&Math.abs(f2)<.4){v.stuck+=dt;if(v.stuck>3){v.stuck=0;const bx=v.x-fx*2.5,bz=v.z-fz*2.5;if(v.boat?water(bx,bz):drivable(bx,bz)){v.x=bx;v.z=bz}v.hp=Math.max(v.hp,40);toast('RECOVERED')}}else v.stuck=0;
   v.g.position.x=v.x;v.g.position.z=v.z;v.g.rotation.y=v.h-PI/2;if(v.boat)v.g.position.y=-.25+Math.sin(T*2+v.x)*.05}},
  move(v,dt){const nx=v.x+v.vx*dt,nz=v.z+v.vz*dt,fx=Math.sin(v.h),fz=Math.cos(v.h),a=v.s.L*.4,ok=(x,z)=>v.boat?water(x,z):drivable(x,z);
-  if(ok(nx+fx*a,nz+fz*a)&&ok(nx-fx*a,nz-fz*a)&&ok(nx,nz)){v.x=nx;v.z=nz}else{this.hit(v,Math.hypot(v.vx,v.vz));v.vx*=-.3;v.vz*=-.3}
-  const r=v.s.W*.55;for(const q of[a*.7,-a*.7]){const cx=v.x+fx*q,cz=v.z+fz*q;for(const c of COL){if(cx<c.x0-r||cx>c.x1+r||cz<c.z0-r||cz>c.z1+r)continue;const px=Math.max(c.x0,Math.min(cx,c.x1)),pz=Math.max(c.z0,Math.min(cz,c.z1));let dx=cx-px,dz=cz-pz,dd=Math.hypot(dx,dz);if(dd>=r)continue;
+  if(ok(nx+fx*a,nz+fz*a)&&ok(nx-fx*a,nz-fz*a)&&ok(nx,nz)){v.x=nx;v.z=nz;v.sx=nx;v.sz=nz}else{this.hit(v,Math.hypot(v.vx,v.vz));if(!v.boat&&v.sx!==undefined&&ok(v.sx,v.sz)){v.x=v.sx;v.z=v.sz}else if(!v.boat){const dl=Math.hypot(v.x,v.z)||1;v.x-=v.x/dl*.6;v.z-=v.z/dl*.6}v.vx*=-.35;v.vz*=-.35}
+  const r=v.s.W*.55;for(const q of[a*.7,-a*.7]){const cx=v.x+fx*q,cz=v.z+fz*q,cols=queryCols(cx,cz,r);for(const c of cols){if(cx<c.x0-r||cx>c.x1+r||cz<c.z0-r||cz>c.z1+r)continue;const px=Math.max(c.x0,Math.min(cx,c.x1)),pz=Math.max(c.z0,Math.min(cz,c.z1));let dx=cx-px,dz=cz-pz,dd=Math.hypot(dx,dz);if(dd>=r)continue;
    if(dd<1e-4){dx=cx-(c.x0+c.x1)/2;dz=cz-(c.z0+c.z1)/2;dd=Math.hypot(dx,dz)||1}const n1=dx/dd,n2=dz/dd;v.x+=n1*(r-dd);v.z+=n2*(r-dd);const vn=v.vx*n1+v.vz*n2;if(vn<0){v.vx-=1.35*vn*n1;v.vz-=1.35*vn*n2;this.hit(v,-vn)}}}
   for(const w of this.list){if(w===v)continue;const dx=w.x-v.x,dz=w.z-v.z,dd=Math.hypot(dx,dz),m=(v.s.L+w.s.L)*.38;if(dd<m&&dd>.01){const n1=dx/dd,n2=dz/dd,o=(m-dd)/2;v.x-=n1*o;v.z-=n2*o;w.x+=n1*o;w.z+=n2*o;const rv=(v.vx-w.vx)*n1+(v.vz-w.vz)*n2;if(rv>0){w.vx+=n1*rv*.6;w.vz+=n2*rv*.6;v.vx-=n1*rv*.6;v.vz-=n2*rv*.6;this.hit(v,rv)}}}}};
