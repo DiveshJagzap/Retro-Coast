@@ -1,6 +1,6 @@
 import { Q } from '../config/quality.js';
 import { Save } from '../core/save.js';
-import { cam, renderState, sun } from '../engine/renderer.js';
+import { SHADOW_SPAN, cam, renderState, sun } from '../engine/renderer.js';
 import { P } from '../player/player.js';
 import { Light } from '../world/lighting.js';
 import { computeOrthoBasis, snapTargetToGrid } from './pixelSnap.js';
@@ -13,18 +13,18 @@ export const CamC = {
   z: -12.5,
   snap: true,
   update(dt) {
-    const a = 1 - Math.exp(-6 * dt);
-    const targetZoom = 1 / (1 + (P.veh ? Math.hypot(P.vx, P.vz) * 0.012 : 0));
-    cam.zoom += (targetZoom - cam.zoom) * (1 - Math.exp(-3 * dt));
+    const a = 1 - Math.exp(-7 * dt);
+    const targetZoom = 1 / (1 + (P.veh ? Math.hypot(P.vx, P.vz) * 0.011 : 0));
+    cam.zoom += (targetZoom - cam.zoom) * (1 - Math.exp(-3.5 * dt));
     cam.updateProjectionMatrix();
 
     // Smooth continuous follow in world space
-    this.x += (P.x + P.vx * 0.35 - this.x) * a;
-    this.z += (P.z + P.vz * 0.35 - this.z) * a;
+    this.x += (P.x + P.vx * 0.32 - this.x) * a;
+    this.z += (P.z + P.vz * 0.32 - this.z) * a;
 
-    // Snap rendered camera target to exact 1-pixel increments (eliminates pixel shimmer)
+    // 1-pixel camera snapping active ONLY in PIXEL MODE: ON; OFF glides silky-smooth.
     let sx = this.x, sy = 0, sz = this.z;
-    if (this.snap && renderState.internalW > 0 && renderState.internalH > 0) {
+    if (this.snap && renderState.pixelMode && renderState.internalW > 0 && renderState.internalH > 0) {
       const wppX = (cam.right - cam.left) / (renderState.internalW * cam.zoom);
       const wppY = (cam.top - cam.bottom) / (renderState.internalH * cam.zoom);
       const snapped = snapTargetToGrid(sx, sy, sz, BASIS.rx, BASIS.ry, BASIS.rz, BASIS.ux, BASIS.uy, BASIS.uz, wppX, wppY);
@@ -34,9 +34,9 @@ export const CamC = {
     cam.position.set(sx + OFF_X, sy + OFF_Y, sz + OFF_Z);
     cam.lookAt(sx, sy, sz);
 
-    // Snap shadow frustum center to shadow-map texel grid to prevent shadow swimming
-    const shRes = (Q[Save.d.q] || Q.HIGH).sh || 512;
-    const shTex = 80 / shRes;
+    // Snap shadow frustum center to exact shadow-map texel grid (SHADOW_SPAN / shRes) to eliminate shadow swimming.
+    const shRes = (Q[Save.d.q] || Q.HIGH).sh || 1024;
+    const shTex = SHADOW_SPAN / shRes;
     const lx = Math.round(sx / shTex) * shTex;
     const lz = Math.round(sz / shTex) * shTex;
     sun.target.position.set(lx, 0, lz);

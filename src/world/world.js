@@ -7,6 +7,7 @@ import { Game } from '../game/game.js';
 import { spawn } from '../vehicles/models.js';
 import { COL, addCol, land, outline, queryNogo, rebuildSpatialChunks, walk } from './geometry.js';
 import { box, inst, plane, rep, spans } from './helpers.js';
+import { Occlusion } from './occlusion.js';
 import {
   bar,
   diner,
@@ -80,6 +81,7 @@ function addCurvedMedian(x0, x1, width, h, curveZ, step = 10) {
 
 export function buildWorld(area = KEY_LENTO) {
   const { island, roads, crossStreetsX } = area;
+  Occlusion.clear();
 
   // Ocean + shallows + sand + grass
   const oc = new THREE.Mesh(
@@ -137,7 +139,18 @@ export function buildWorld(area = KEY_LENTO) {
       dash.push([x, 0.1, z + hw.dashZ, 1, 1, yaw], [x, 0.1, z - hw.dashZ, 1, 1, yaw]);
     }
   });
-  inst(new THREE.PlaneGeometry(3, 0.18).rotateX(-PI / 2), 0xffffff, dash, 0);
+  inst(new THREE.PlaneGeometry(3, 0.18).rotateX(-PI / 2), 0xe6decb, dash, 0);
+
+  // Crisp zebra crosswalk stripes at every highway x cross-street intersection
+  const xwalk = [];
+  crossStreetsX.forEach(cx => {
+    const hz = curveZ(cx);
+    for (let sz = -7.0; sz <= 7.0; sz += 1.75) {
+      if (Math.abs(sz) < 1.5) continue;
+      xwalk.push([cx - 4.3, 0.118, hz + sz, 1, 1, 0], [cx + 4.3, 0.118, hz + sz, 1, 1, 0]);
+    }
+  });
+  inst(new THREE.PlaneGeometry(1.85, 0.56).rotateX(-PI / 2), 0xe6decb, xwalk, 0);
 
   // Cross streets + coastal/loop roads
   roads.crossStreets.forEach(cs => {
@@ -251,5 +264,14 @@ export function plants(area = KEY_LENTO, crossStreetsX = area.crossStreetsX) {
   inst(new THREE.CylinderGeometry(0.3, 0.45, 4, 5), 0x6b4a2a, oaks);
   inst(new THREE.IcosahedronGeometry(2.6, 0).translate(0, 4.4, 0), 0x3f8a36, oaks.map(p => [p[0], 0, p[2], p[3], p[4]]));
   inst(new THREE.CylinderGeometry(0.25, 0.4, 4, 5), 0x6b4a2a, pc);
-  inst(new THREE.IcosahedronGeometry(3.1, 0).scale(1, 0.5, 1).translate(0, 4.3, 0), 0xe8452c, pc.map(p => [p[0], 0, p[2], p[3], p[4]]));
+  const pcCrownGeo = new THREE.IcosahedronGeometry(3.1, 0).scale(1, 0.5, 1).translate(0, 4.3, 0);
+  const pcCrownMat = TM.m('plain', 0xe8452c);
+  pc.forEach(p => {
+    const crown = new THREE.Mesh(pcCrownGeo, pcCrownMat);
+    crown.position.set(p[0], 0, p[2]);
+    crown.scale.set(p[3], p[4], p[3]);
+    crown.castShadow = true;
+    scene.add(crown);
+    Occlusion.register(crown, p[0], p[2], 3.1 * p[3], 5.8);
+  });
 }

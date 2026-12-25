@@ -22,7 +22,8 @@ html,body{
   font:700 13px "Pixelify Sans","Courier New",ui-monospace,monospace;
   color:var(--dk);touch-action:none;
 }
-#gl{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+#gl{position:fixed;inset:0;width:100%;height:100%;image-rendering:auto;display:block}
+#gl.pixel-mode{image-rendering:pixelated;image-rendering:crisp-edges}
 
 /* Core retro surfaces */
 .px{background:var(--cr);border:3px solid var(--dk);box-shadow:var(--sh)}

@@ -2,6 +2,7 @@ const DEFAULTS = {
   v: 1,
   cash: 0,
   q: 'HIGH',
+  pixelMode: 0,        // 0 = sharp native DPR, 1 = retro pixel mode (px: 2 max)
   x: 6,
   z: -12.5,
   fov: 100,

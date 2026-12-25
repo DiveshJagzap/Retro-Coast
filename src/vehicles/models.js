@@ -6,28 +6,189 @@ import { scene } from '../engine/renderer.js';
 import { TM } from '../engine/textures.js';
 import { Traffic } from './traffic.js';
 import { Veh } from './vehicles.js';
-import { box, sign } from '../world/helpers.js';
+import { EM, box, sign } from '../world/helpers.js';
 
-export const WG=new THREE.CylinderGeometry(.4,.4,.3,10).rotateX(PI/2),HB=new THREE.CylinderGeometry(.22,.22,.32,8).rotateX(PI/2),CONE=new THREE.ConeGeometry(.5,1.1,8),SC=new THREE.SphereGeometry(.45,8,6),TIRE=new THREE.MeshLambertMaterial({color:0x15101c}),HUB=new THREE.MeshLambertMaterial({color:0xcfd2da});
+export const WG = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 12).rotateX(PI / 2);
+export const HB = new THREE.CylinderGeometry(0.24, 0.24, 0.36, 8).rotateX(PI / 2);
+export const CONE = new THREE.ConeGeometry(0.5, 1.1, 8);
+export const SC = new THREE.SphereGeometry(0.46, 8, 6);
+const TIRE = new THREE.MeshToonMaterial({ color: 0x1b1024 });
+const HUB = new THREE.MeshToonMaterial({ color: 0xc8cdd8 });
+const WELL = new THREE.MeshBasicMaterial({ color: 0x140b1c });
 
-export function veh(t,x,z,h,col){const s=VT[t],g=new THREE.Group(),b=s.boat,bh=s.bh||.8,c=col||s.col,y0=b?.05:.4,L=s.L,W=s.W,GL=0x6ec6ff,GR=0x8d909c;
- g.position.set(x,b?-.25:0,z);g.rotation.y=h-PI/2;scene.add(g);const bx=(w,hh,d,cc,px,py,pz,e)=>box(w,hh,d,cc,px,py,pz,{p:g,e:e?1:0});
- if(b){bx(L*.78,bh,W,c,-L*.11,y0,0,1);bx(W/1.414,bh,W/1.414,c,L*.28,y0,0,1).rotation.y=PI/4;bx(L*.78+.02,.16,W+.02,0xd62828,-L*.11,y0+bh*.55,0);
-  const w=bx(.1,.9,W*.8,GL,.4,y0+bh,0);w.rotation.z=.5;bx(.9,.5,.9,0x2a2a33,-.2,y0+bh,0);bx(.7,.3,W*.7,0xf4efe6,-1.5,y0+bh,0);bx(.5,.9,.4,0x2a2a33,-L/2-.1,y0,0)}
- else{bx(L,bh,W,c,0,y0,0,1);[1,-1].forEach(f=>bx(.3,.3,W+.08,GR,f*L/2,y0,0));bx(.06,.28,W*.55,0x1b1024,L/2+.01,y0+bh*.45,0);bx(.05,.18,.7,0xf4efe6,-L/2-.02,y0+bh*.5,0);
-  [-1,1].forEach(k=>{bx(.1,.24,.5,0xfff2a0,L/2,y0+bh*.6,k*W*.32);bx(.1,.24,.5,0xd62828,-L/2,y0+bh*.6,k*W*.32);bx(.25,.14,.16,GR,s.cx+s.cl/2-.2,y0+bh+.12,k*(W/2+.1))});
-  [-1,1].forEach(f=>[-1,1].forEach(k=>{const m=new THREE.Mesh(WG,TIRE),hb=new THREE.Mesh(HB,HUB);m.position.set(f*L*.33,.4,k*(W/2-.08));hb.position.set(f*L*.33,.4,k*(W/2-.02));m.castShadow=true;g.add(m,hb)}));
-  if(s.van){bx(s.cl,s.ch,W*.94,s.pol?0xf4f4f4:0xf4efe6,s.cx,y0+bh,0,1);const w=bx(.1,s.ch*.9,W*.86,GL,s.cx+s.cl/2+.08,y0+bh+.1,0);w.rotation.z=.25;
-   const cn=new THREE.Mesh(CONE,TM.m('plain',0xf9d29a)),sc=new THREE.Mesh(SC,TM.m('plain',0xff8fb1));cn.rotation.z=PI;cn.position.set(s.cx+.9,y0+bh+s.ch+.8,0);sc.position.set(s.cx+.9,y0+bh+s.ch+1.5,0);g.add(cn,sc);
-   [[1,0],[-1,PI]].forEach(q=>{const sg=sign('ICE CREAM','#d62828','#f4efe6',2.4,.7,s.cx-.4,y0+bh+s.ch*.6,q[0]*(W/2+.03),q[1]);g.add(sg);bx(.9,.55,.04,0x1b1024,s.cx+.9,y0+bh+.5,q[0]*(W/2+.04))})}
-  else{bx(s.cl,s.ch,W*.9,GL,s.cx,y0+bh,0,1);bx(s.cl*.85,.1,W*.93,s.pol?0xf4f4f4:c,s.cx,y0+bh+s.ch,0,1);[1,-1].forEach(f=>{const w=bx(.1,s.ch*1.15,W*.86,GL,s.cx+f*(s.cl/2+.1),y0+bh-.05,0);w.rotation.z=f*.5});
-   if(s.bed){bx(1.6,.5,W*.95,0x6b4a2a,-1.6,y0+bh,0);[-1,1].forEach(k=>bx(1.6,.25,.08,GR,-1.6,y0+bh+.5,k*W*.46))}
-   if(s.pol){bx(L*.42,bh*.7,W+.02,0xf4f4f4,0,y0+.05,0);bx(.4,.18,.7,0xd62828,s.cx,y0+bh+s.ch+.1,.4,1);bx(.4,.18,.7,0x2a6fdb,s.cx,y0+bh+s.ch+.1,-.4,1);bx(.2,.5,W*.8,GR,L/2+.3,y0,0)}}}
- const v={g,x,z,h,vx:0,vz:0,s,hp:100,r:s.L/2,drv:false,stuck:0,boat:!!b,name:s.n};Veh.list.push(v);return v}
+function addWheel(g, x, y, z) {
+  const m = new THREE.Mesh(WG, TIRE);
+  const hb = new THREE.Mesh(HB, HUB);
+  m.position.set(x, y, z);
+  hb.position.set(x, y, z + (z > 0 ? 0.03 : -0.03));
+  m.castShadow = true;
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(WG), EM));
+  g.add(m, hb);
+}
 
-export function car(x,z,col,ry,pol){veh(pol?'police':'sedan',x,z,ry+PI/2,pol?undefined:col)}
+// Multi-part retro low-poly 3D vehicle builder matching references 33568.jpg & 33570.jpg.
+export function veh(t, x, z, h, col) {
+  const s = VT[t] || VT.sedan;
+  const g = new THREE.Group();
+  const b = s.boat;
+  const bh = s.bh || 0.78;
+  const c = col !== undefined ? col : s.col;
+  const y0 = b ? 0.05 : 0.42;
+  const L = s.L, W = s.W;
+  const GL = 0x5ab0cc;
+  const GR = 0x8f96a4;
+  const BK = 0x1b1024;
+  const CR = 0xe3d9c3;
 
-export function spawn(cfg = KEY_LENTO.spawns){
- cfg.vehicles.forEach(s=>veh(s.type,s.x,s.z,s.h,s.color));
- Traffic.populate(cfg.traffic);
+  g.position.set(x, b ? -0.25 : 0, z);
+  g.rotation.y = h - PI / 2;
+  scene.add(g);
+
+  const bx = (w, hh, d, cc, px, py, pz, e = 1, tex = 'plain') =>
+    box(w, hh, d, cc, px, py, pz, { p: g, e: e ? 1 : 0, t: tex });
+
+  if (b) {
+    // Detailed motorboat hull, bow, gunwale stripe, windshield, helm, bench, outboard motor
+    bx(L * 0.78, bh, W, c, -L * 0.11, y0, 0, 1);
+    const bow = bx(W / 1.414, bh * 0.98, W / 1.414, c, L * 0.28, y0 + 0.02, 0, 1);
+    bow.rotation.y = PI / 4;
+    bx(L * 0.78 + 0.04, 0.16, W + 0.04, 0xd62828, -L * 0.11, y0 + bh * 0.56, 0, 0);
+    bx(L * 0.62, 0.2, W * 0.76, 0xc9b99a, -L * 0.18, y0 + bh - 0.12, 0, 1, 'wood');
+    const ws = bx(0.12, 0.85, W * 0.78, GL, 0.52, y0 + bh, 0, 1);
+    ws.rotation.z = 0.52;
+    bx(0.85, 0.55, 0.95, 0x353242, -0.1, y0 + bh, 0, 1);
+    bx(0.75, 0.34, W * 0.72, CR, -1.65, y0 + bh, 0, 1);
+    bx(0.55, 0.95, 0.44, 0x2a2736, -L / 2 - 0.14, y0 - 0.06, 0, 1);
+  } else {
+    // Base lower body chassis + rocker panel trim
+    bx(L, bh, W, c, 0, y0, 0, 1);
+    bx(L * 0.98, 0.16, W + 0.04, BK, 0, y0 - 0.02, 0, 0);
+
+    // Front & rear bumpers + chrome trim
+    bx(0.32, 0.28, W + 0.12, s.pol ? 0x2a2836 : GR, L / 2 + 0.02, y0 - 0.02, 0, 1);
+    bx(0.28, 0.26, W + 0.1, s.pol ? 0x2a2836 : GR, -L / 2 - 0.02, y0 - 0.02, 0, 1);
+
+    // Front grille + slatted bars + rear license plate
+    bx(0.08, bh * 0.44, W * 0.54, BK, L / 2 + 0.04, y0 + bh * 0.34, 0, 1);
+    bx(0.09, 0.06, W * 0.48, GR, L / 2 + 0.06, y0 + bh * 0.48, 0, 0);
+    bx(0.06, 0.2, 0.68, CR, -L / 2 - 0.06, y0 + bh * 0.34, 0, 1);
+
+    // Headlights, taillights & side mirrors
+    [-1, 1].forEach(k => {
+      bx(0.12, 0.22, 0.44, 0xfff0a3, L / 2 + 0.03, y0 + bh * 0.58, k * W * 0.34, 1);
+      bx(0.12, 0.22, 0.44, 0xd62828, -L / 2 - 0.03, y0 + bh * 0.58, k * W * 0.34, 1);
+      if (!s.van && s.style !== 'garbage') {
+        bx(0.24, 0.14, 0.2, c, s.cx + s.cl / 2 - 0.12, y0 + bh + 0.1, k * (W / 2 + 0.12), 1);
+      }
+    });
+
+    // Wheel arches / dark wells + 4 rimmed tires
+    const wx = L * 0.32;
+    [-1, 1].forEach(f => {
+      [-1, 1].forEach(k => {
+        const well = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.42, 0.14), WELL);
+        well.position.set(f * wx, y0 + 0.08, k * (W / 2 - 0.02));
+        g.add(well);
+        addWheel(g, f * wx, 0.42, k * (W / 2 - 0.04));
+      });
+    });
+
+    if (s.style === 'frosty') {
+      // Ice cream truck cab + box body + serving window + giant cone roof sign
+      bx(s.cl, s.ch, W * 0.96, 0xf2ebd9, s.cx, y0 + bh, 0, 1);
+      bx(s.cl + 0.06, 0.16, W * 0.99, 0xff8fb1, s.cx, y0 + bh + s.ch * 0.18, 0, 0);
+      const ws = bx(0.12, s.ch * 0.72, W * 0.86, GL, s.cx + s.cl / 2 + 0.08, y0 + bh + 0.25, 0, 1);
+      ws.rotation.z = 0.24;
+      const cn = new THREE.Mesh(CONE, TM.m('plain', 0xf9d29a));
+      const sc = new THREE.Mesh(SC, TM.m('plain', 0xff8fb1));
+      cn.rotation.z = PI;
+      cn.position.set(s.cx + 0.7, y0 + bh + s.ch + 0.78, 0);
+      sc.position.set(s.cx + 0.7, y0 + bh + s.ch + 1.48, 0);
+      cn.add(new THREE.LineSegments(new THREE.EdgesGeometry(CONE), EM));
+      g.add(cn, sc);
+      [[1, 0], [-1, PI]].forEach(q => {
+        const sg = sign('ICE CREAM', '#d62828', '#f4efe6', 2.4, 0.65, s.cx - 0.35, y0 + bh + s.ch * 0.66, q[0] * (W / 2 + 0.03), q[1]);
+        g.add(sg);
+        bx(0.95, 0.55, 0.05, BK, s.cx + 0.95, y0 + bh + 0.48, q[0] * (W / 2 + 0.02), 1);
+      });
+    } else if (s.style === 'garbage') {
+      // Green Key Lento Sanitation Garbage Truck matching 33568.jpg
+      bx(s.cl, s.ch, W * 0.92, 0xe8e0cf, s.cx, y0 + bh, 0, 1); // White cab
+      const ws = bx(0.12, s.ch * 0.65, W * 0.84, GL, s.cx + s.cl / 2 + 0.06, y0 + bh + 0.22, 0, 1);
+      ws.rotation.z = 0.14;
+      // Large green compactor rear drum
+      bx(3.7, 1.85, W * 0.98, 0x2e8b4a, -1.0, y0 + bh - 0.08, 0, 1);
+      bx(3.8, 0.18, W * 1.02, 0x1e6032, -1.0, y0 + bh + 1.72, 0, 1);
+      bx(0.55, 1.35, W * 0.92, 0x252a33, -2.9, y0 + bh + 0.05, 0, 1); // Rear hopper
+      [[1, 0], [-1, PI]].forEach(q => {
+        const sg = sign('SANITATION', '#f4efe6', '#2e8b4a', 2.6, 0.65, -0.9, y0 + bh + 0.95, q[0] * (W / 2 + 0.02), q[1]);
+        g.add(sg);
+      });
+    } else if (s.style === 'van') {
+      // Delivery cargo van with high roof & rear double doors
+      bx(s.cl, s.ch, W * 0.95, c, s.cx, y0 + bh, 0, 1);
+      bx(s.cl * 0.96, 0.12, W * 0.98, 0x2c3430, s.cx, y0 + bh + s.ch, 0, 1);
+      const ws = bx(0.12, s.ch * 0.62, W * 0.86, GL, s.cx + s.cl / 2 + 0.08, y0 + bh + 0.25, 0, 1);
+      ws.rotation.z = 0.28;
+      // Side panel seams
+      [-1, 1].forEach(k => bx(1.05, 0.56, 0.06, GL, s.cx + 1.15, y0 + bh + 0.5, k * (W / 2 - 0.02), 1));
+      bx(0.06, s.ch * 0.82, 0.08, BK, -L / 2 + 0.22, y0 + bh + 0.08, 0, 0);
+    } else {
+      // Passenger cabin + pillars + roof cap + sloped front & rear windshields
+      bx(s.cl, s.ch, W * 0.9, GL, s.cx, y0 + bh, 0, 1);
+      bx(s.cl * 0.9, 0.14, W * 0.93, s.pol ? 0xf0eadb : c, s.cx, y0 + bh + s.ch, 0, 1);
+      [1, -1].forEach(f => {
+        const w = bx(0.12, s.ch * 1.12, W * 0.86, GL, s.cx + f * (s.cl / 2 + 0.1), y0 + bh - 0.03, 0, 1);
+        w.rotation.z = f * 0.52;
+      });
+      // Center B-pillar divider on side windows
+      [-1, 1].forEach(k => bx(0.18, s.ch * 0.96, 0.08, BK, s.cx, y0 + bh, k * (W * 0.45), 0));
+
+      if (s.style === 'pickup') {
+        bx(1.85, 0.52, W * 0.94, 0x4f3524, -1.52, y0 + bh - 0.06, 0, 1, 'wood');
+        [-1, 1].forEach(k => bx(1.85, 0.26, 0.1, GR, -1.52, y0 + bh + 0.46, k * W * 0.46, 1));
+      } else if (s.style === 'suv') {
+        // Roof luggage rails + rear spare tire
+        [-1, 1].forEach(k => bx(s.cl * 0.72, 0.14, 0.1, BK, s.cx, y0 + bh + s.ch + 0.12, k * W * 0.34, 0));
+        bx(0.28, 0.68, 0.68, BK, -L / 2 - 0.12, y0 + 0.35, 0, 1);
+      } else if (s.style === 'super') {
+        // Hypercar rear aero wing, dual hood vents & center cockpit stripe
+        bx(0.55, 0.1, W * 0.94, BK, -L / 2 + 0.28, y0 + bh + 0.42, 0, 1);
+        [-1, 1].forEach(k => bx(0.14, 0.44, 0.12, BK, -L / 2 + 0.28, y0 + bh, k * W * 0.3, 0));
+        bx(L * 0.9, 0.06, 0.34, BK, 0, y0 + bh + 0.02, 0, 0);
+        bx(0.6, 0.08, W * 0.45, BK, L * 0.28, y0 + bh + 0.02, 0, 0);
+      } else if (s.style === 'muscle') {
+        // Dual racing stripes + hood scoop + ducktail rear spoiler
+        [-0.22, 0.22].forEach(oz => bx(L * 0.92, 0.05, 0.2, 0xf2e4c4, 0, y0 + bh + 0.02, oz, 0));
+        bx(0.85, 0.18, 0.52, BK, L * 0.22, y0 + bh + 0.02, 0, 1);
+        bx(0.26, 0.22, W * 0.94, BK, -L / 2 + 0.16, y0 + bh + 0.04, 0, 1);
+      } else if (s.style === 'taxi') {
+        // Checker beltline band + glowing yellow TAXI roof sign
+        bx(L * 0.96, 0.12, W + 0.05, BK, 0, y0 + bh * 0.78, 0, 0);
+        bx(0.55, 0.28, 0.85, 0xfff0a3, s.cx, y0 + bh + s.ch + 0.14, 0, 1);
+      } else if (s.style === 'coupe') {
+        // Sleek rear lip spoiler
+        bx(0.24, 0.16, W * 0.86, BK, -L / 2 + 0.18, y0 + bh + 0.04, 0, 1);
+      } else if (s.style === 'police') {
+        // KLPD black-and-white doors, red/blue lightbar, push bumper
+        bx(L * 0.44, bh * 0.86, W + 0.04, 0xf0eadb, 0, y0 + 0.06, 0, 1);
+        bx(0.36, 0.2, 0.72, 0xd62828, s.cx, y0 + bh + s.ch + 0.14, 0.42, 1);
+        bx(0.36, 0.2, 0.72, 0x2a6fdb, s.cx, y0 + bh + s.ch + 0.14, -0.42, 1);
+        bx(0.24, 0.52, W * 0.78, GR, L / 2 + 0.24, y0, 0, 1);
+      }
+    }
+  }
+
+  const v = { g, x, z, h, vx: 0, vz: 0, s, hp: 100, r: s.L / 2, drv: false, stuck: 0, boat: !!b, name: s.n, sx: x, sz: z };
+  Veh.list.push(v);
+  return v;
+}
+
+export function car(x, z, col, ry, pol) {
+  veh(pol ? 'police' : 'sedan', x, z, ry + PI / 2, pol ? undefined : col);
+}
+
+export function spawn(cfg = KEY_LENTO.spawns) {
+  cfg.vehicles.forEach(s => veh(s.type, s.x, s.z, s.h, s.color));
+  Traffic.populate(cfg.traffic);
 }

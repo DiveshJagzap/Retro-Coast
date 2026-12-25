@@ -2,6 +2,18 @@
 
 All notable changes to **RETRO COAST — KEY LENTO** are recorded here.
 
+## [0.6.0] — 2026-12-25 (Stage 4: PIXEL MODE Toggle, Mipmaps, Outlines, Textures, Multi-Part Vehicles & Props)
+### Added
+- `PIXEL MODE: OFF / ON` toggle (`#spix`) in Settings → GRAPHICS, persisted in `localStorage` (`rcKL1`), defaulting to `OFF` for crisp native DPR (`2.0 / 1.5 / 1.0`) readability on phones; `ON` caps pixelation at `px: 2` max (removed `px: 3` and `px: 4`).
+- `src/world/props.js` — power poles with wooden crossarms and sagging black catenary overhead wires, fire hydrants, park benches, trash cans, mailboxes, orange/white barricades, basketball hoops, clotheslines, kayaks, junk cars, and Dot's Diner curved corrugated awning.
+- `src/world/occlusion.js` — see-through occlusion fade system for Poinciana tree canopies and buildings (including roofs/awnings/signs) blocking the camera ray.
+- Expanded vehicle roster in `src/config/vehicles.js` & `src/vehicles/models.js`: `taxi`, `muscle`, `van`, `garbage` (Key Lento Sanitation), detailed `super` hypercar, `pickup`, `suv`, `frosty`, `coupe`, `sedan`, `police`, `boat`, and multi-part Pelican Seaplane.
+### Changed
+- `src/engine/textures.js` & `src/config/textures.js` — eliminated all `Math.random()` noise speckles; added deterministic `128×128` retro textures (`asphalt`, `concrete`, soft tufted `grass`, `sand`, `brick`, `brickp`, `stucco`, corrugated rust `metalr`, `wood`, transparent chain-link `fence`, pixel-foam `water`) and `LinearMipmapLinearFilter` + `anisotropy: 4` when `PIXEL MODE: OFF` (`NearestFilter` on `magFilter` and 3-band toon ramp).
+- `src/engine/renderer.js`, `src/camera/camera.js`, `src/styles/main.css` — zoomed camera closer (`H = 14.5 * fov/100`), snug `SHADOW_SPAN = 68` texel snapping, 1-pixel snap only in `PIXEL MODE: ON`, default `image-rendering: auto` (`#gl.pixel-mode` sets `pixelated; crisp-edges`).
+- `src/world/helpers.js`, `src/world/landmarks.js`, `src/world/world.js` — crisp `256px` outlined shop signs (`MULLET'S`, `SHRIMP & BOATS`, `EAT`, `THRIFT`, `PAWN`, `VIDEO`, `LAUNDRY`), framed mullion windows, zebra crosswalks, chain-link boat yard fence, and sidewalk-aligned standing NPCs.
+- `tools/check-stage2.mjs` — updated assertions for `PIXEL MODE: OFF / ON`, `px: 2` max, zero `Math.random()` speckle, and mipmap switching.
+
 ## [0.5.0] — 2026-12-24 (Stage 3: Expanded Key Lento Map, 128 m Spatial Chunking & Lane Splines)
 ### Added
 - `src/data/key-lento/splines.js` — headless road lane spline graph (`96` directed segments, `18` nodes, `48` quadratic Bezier curved intersection turns) with `sampleQuadBezier()`, `samplePolyline()`, `buildRoadGraph()`, and `getNextSegments()`.

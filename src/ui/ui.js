@@ -26,6 +26,7 @@ export function uiSet() {
   const d = Save.d;
   // Graphics tab
   $('sq').textContent = 'QUALITY: ' + d.q;
+  if ($('spix')) $('spix').textContent = 'PIXEL MODE: ' + (d.pixelMode ? 'ON' : 'OFF');
   $('sa').textContent = 'AUTO Q: ' + (d.auto ? 'ON' : 'OFF');
   $('sfps').textContent = 'FPS: ' + (d.showFps ? 'ON' : 'OFF');
   $('smm').textContent = 'MINIMAP: ' + (d.showMm ? 'ON' : 'OFF');

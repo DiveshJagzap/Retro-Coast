@@ -45,6 +45,7 @@ export function bindUI() {
 
   // Graphics tab
   $('sq').onclick = nextQ;
+  if ($('spix')) $('spix').onclick = () => { Save.d.pixelMode = Save.d.pixelMode ? 0 : 1; uiSet(); resize(); Save.store(); };
   $('sa').onclick = () => { Save.d.auto = Save.d.auto ? 0 : 1; uiSet(); Save.store(); };
   $('sfps').onclick = () => { Save.d.showFps = Save.d.showFps ? 0 : 1; uiSet(); Save.store(); };
   $('smm').onclick = () => { Save.d.showMm = Save.d.showMm ? 0 : 1; uiSet(); Save.store(); };
@@ -83,7 +84,7 @@ export function bindUI() {
   // Reset settings to defaults (keeps cash/position)
   $('sdef').onclick = () => {
     Object.assign(Save.d, {
-      fov: 100, uiScale: 1, ctrlOpacity: 1, deadzone: 0.15,
+      fov: 100, uiScale: 1, ctrlOpacity: 1, deadzone: 0.15, pixelMode: 0,
       moveMode: 'stick', driveMode: 'stick', swapSides: 0,
       haptics: 1, showFps: 0, showMm: 1, showHints: 1,
       touchMode: 'auto', cs: 1, auto: 1, vm: 0.8, vs: 0.8, va: 0.5, mute: 0

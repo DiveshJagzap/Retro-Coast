@@ -17,12 +17,12 @@ export const NPCS = {
     speedMax: 2.2
   },
   standing: [
-    { x: -4, z: -13, role: 'diner-patron' },
-    { x: 44, z: -14, role: 'shopper' },
-    { x: 58, z: -14, role: 'shopper' },
-    { x: 72, z: -14, role: 'shopper' },
-    { x: -98, z: -13, role: 'station-customer' },
-    { x: 152, z: -13, role: 'bar-patron' },
+    { x: -4, z: -10.8, role: 'diner-patron' },
+    { x: 42, z: -10.8, role: 'shopper' },
+    { x: 54, z: -10.8, role: 'shopper' },
+    { x: 66, z: -10.8, role: 'shopper' },
+    { x: -98, z: -10.8, role: 'station-customer' },
+    { x: 152, z: -10.8, role: 'bar-patron' },
     { x: 56, z: 64, role: 'fruit-vendor' },
     { x: 158, z: 39, role: 'officer-desk' },
     { x: -20, z: -56, role: 'downtown-worker' },

@@ -14,14 +14,12 @@ function check(name, fn) {
   console.log(`PASS ${name}`);
 }
 
-check('quality tiers define integer pixel sizes and valid shadow maps', () => {
+check('quality tiers cap pixel scale at px: 2 max with DPR caps and valid shadow maps', () => {
   assert.deepEqual(Object.keys(Q), ['HIGH', 'MEDIUM', 'LOW']);
-  assert.equal(Q.HIGH.px, 2);
-  assert.equal(Q.MEDIUM.px, 3);
-  assert.equal(Q.LOW.px, 4);
   for (const [k, v] of Object.entries(Q)) {
-    assert.ok(Number.isInteger(v.px) && v.px >= 2, `${k}.px invalid`);
-    assert.ok(Number.isInteger(v.sh) && v.sh >= 256, `${k}.sh invalid`);
+    assert.equal(v.px, 2, `${k}.px must be capped at 2 (never 3 or 4)`);
+    assert.ok(v.dpr >= 1 && v.dpr <= 2, `${k}.dpr invalid: ${v.dpr}`);
+    assert.ok(Number.isInteger(v.sh) && v.sh >= 512, `${k}.sh invalid: ${v.sh}`);
   }
 });
 
@@ -61,31 +59,33 @@ check('snapTargetToGrid snaps to exact integer pixel increments with zero drift'
     const pu = (s.x * b.ux + s.y * b.uy + s.z * b.uz) / wppY;
     assert.ok(Math.abs(pr - Math.round(pr)) < 1e-7, `pr not snapped: ${pr}`);
     assert.ok(Math.abs(pu - Math.round(pu)) < 1e-7, `pu not snapped: ${pu}`);
-    // Re-snapping an already snapped target must be a fixed point
     const s2 = snapTargetToGrid(s.x, s.y, s.z, b.rx, b.ry, b.rz, b.ux, b.uy, b.uz, wppX, wppY);
     assert.ok(Math.hypot(s2.x - s.x, s2.y - s.y, s2.z - s.z) < 1e-9, 'snap drift detected');
   }
 });
 
-check('textures.js defines 3-band quantized TOON_BANDS and NearestFilter MeshToonMaterial', () => {
+check('textures.js defines 3-band TOON_BANDS, zero Math.random speckle, and mipmap/anisotropy mode switching', () => {
   const src = fs.readFileSync(path.join(root, 'src/engine/textures.js'), 'utf8');
   const m = src.match(/export const TOON_BANDS = \[([^\]]+)\]/);
   assert.ok(m, 'TOON_BANDS export not found');
   const bands = m[1].split(',').map((n) => Number(n.trim()));
   assert.equal(bands.length, 3, 'TOON_BANDS must have exactly 3 bands');
   assert.ok(bands[0] > 0 && bands[0] < bands[1] && bands[1] < bands[2] && bands[2] === 255, `Invalid bands: ${bands}`);
+  assert.ok(!src.includes('Math.random()'), 'Procedural textures must not use Math.random() speckle noise');
+  assert.ok(src.includes('LinearMipmapLinearFilter'), 'Must use LinearMipmapLinearFilter when PIXEL MODE: OFF');
+  assert.ok(src.includes('NearestFilter'), 'Must keep NearestFilter on magFilter and toon ramp');
   assert.ok(src.includes('MeshToonMaterial'), 'Must use MeshToonMaterial');
-  assert.ok(src.includes('NearestFilter'), 'Must use NearestFilter');
-  assert.ok(src.includes('generateMipmaps = false'), 'Must disable mipmaps on pixel textures');
 });
 
-check('renderer.js and main.css enforce crisp nearest-neighbor low-res scaling', () => {
+check('renderer.js, save.js, and main.css default to crisp PIXEL MODE: OFF with pixelated .pixel-mode toggle', () => {
+  const saveSrc = fs.readFileSync(path.join(root, 'src/core/save.js'), 'utf8');
+  assert.ok(/pixelMode:\s*0/.test(saveSrc), 'Default pixelMode must be 0 (OFF)');
   const rSrc = fs.readFileSync(path.join(root, 'src/engine/renderer.js'), 'utf8');
-  assert.ok(rSrc.includes('antialias: false') || rSrc.includes('antialias:false'), 'antialias must be false');
-  assert.ok(rSrc.includes('setPixelRatio(1)'), 'pixel ratio must be locked to 1');
+  assert.ok(rSrc.includes('pixel-mode'), 'renderer must toggle pixel-mode class');
+  assert.ok(rSrc.includes('setFilterMode'), 'renderer must call TM.setFilterMode');
   const css = fs.readFileSync(path.join(root, 'src/styles/main.css'), 'utf8');
-  assert.ok(css.includes('image-rendering:pixelated'), '#gl must set image-rendering:pixelated');
-  assert.ok(css.includes('image-rendering:crisp-edges'), '#gl must set image-rendering:crisp-edges');
+  assert.ok(css.includes('#gl{') && css.includes('image-rendering:auto'), '#gl default must be image-rendering:auto');
+  assert.ok(css.includes('#gl.pixel-mode{image-rendering:pixelated;image-rendering:crisp-edges}'), '#gl.pixel-mode must set pixelated/crisp-edges');
 });
 
-console.log(`\nStage 2 checks: ${passed}/6 PASSED`);
+console.log(`\nStage 2/4 pipeline checks: ${passed}/6 PASSED`);
