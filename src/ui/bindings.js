@@ -7,6 +7,7 @@ import { Controls } from '../input/controls.js';
 import { bindTouchControls } from '../input/input.js';
 import { P } from '../player/player.js';
 import { CS, openSet, ov, toast, uiSet } from './ui.js';
+import { FullMap } from './fullmap.js';
 
 function bindTabs(containerId, btnAttr, paneAttr) {
   const wrap = $(containerId);
@@ -27,6 +28,7 @@ function bindTabs(containerId, btnAttr, paneAttr) {
 // Wires every DOM control (title, pause, tabbed settings, controls guide, HUD) to game systems.
 export function bindUI() {
   bindTouchControls();
+  FullMap.ensureDOM();
   bindTabs('set-tabs', 'data-tab', 'data-pane');
   bindTabs('hlp-tabs', 'data-htab', 'data-hpane');
 

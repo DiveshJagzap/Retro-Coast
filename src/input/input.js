@@ -3,6 +3,7 @@ import { $ } from '../core/util.js';
 import { nextQ } from '../engine/renderer.js';
 import { Game } from '../game/game.js';
 import { uiSet } from '../ui/ui.js';
+import { FullMap } from '../ui/fullmap.js';
 import { Controls } from './controls.js';
 
 export const In = { k: {}, jx: 0, jy: 0, run: false };
@@ -21,10 +22,16 @@ addEventListener('keydown', e => {
   In.k[e.code] = 1;
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.repeat) return;
-  if (e.code === 'Escape' || e.code === 'KeyP') Game.pause(!Game.paused);
-  else if (e.code === 'KeyE' || e.code === 'Enter') {
+  if (e.code === 'Escape') {
+    if (FullMap.isOpen) FullMap.close();
+    else Game.pause(!Game.paused);
+  } else if (e.code === 'KeyP') {
+    if (!FullMap.isOpen) Game.pause(!Game.paused);
+  } else if (e.code === 'KeyE' || e.code === 'Enter') {
     if (Game.playing && !Game.paused) Game.use();
   } else if (e.code === 'KeyM') {
+    if (Game.playing) FullMap.toggle();
+  } else if (e.code === 'KeyN') {
     Save.d.mute = Save.d.mute ? 0 : 1;
     uiSet(); Save.store();
   } else if (e.code === 'KeyQ' && Game.playing) {

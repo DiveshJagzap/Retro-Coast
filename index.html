@@ -207,7 +207,7 @@
       <div class="ctrl-row"><b>RUN</b><span>Left / Right Shift</span></div>
       <div class="ctrl-row"><b>HANDBRAKE</b><span>Space</span></div>
       <div class="ctrl-row"><b>ENTER / EXIT</b><span>E or Enter</span></div>
-      <div class="ctrl-row"><b>QUICK KEYS</b><span>Esc / P pause • M mute • Q quality</span></div>
+      <div class="ctrl-row"><b>QUICK KEYS</b><span>Esc / P pause • M map • N mute • Q quality</span></div>
     </div>
 
     <div class="htab-pane px" data-hpane="pad">
@@ -220,6 +220,24 @@
     </div>
 
     <button id="hb" class="btn-primary" style="width:100%">BACK</button>
+  </div>
+</div>
+
+<!-- Full-Screen Key Lento Map Overlay (Stage 7) -->
+<div id="fmap" class="ov">
+  <div id="fm-card" class="px">
+    <div id="fm-bar">
+      <span id="fm-title">KEY LENTO MAP</span>
+      <div id="fm-btns">
+        <button id="fm-out" aria-label="Zoom out">−</button>
+        <span id="fm-zoom">1.0×</span>
+        <button id="fm-in" aria-label="Zoom in">+</button>
+        <button id="fm-ctr">CENTER</button>
+        <button id="fm-close" class="btn-danger">CLOSE</button>
+      </div>
+    </div>
+    <canvas id="fm-cv"></canvas>
+    <div id="fm-foot">Drag to pan • Pinch / scroll / buttons to zoom • Press M or tap minimap</div>
   </div>
 </div>
 
