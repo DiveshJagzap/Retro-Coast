@@ -22,5 +22,16 @@ export const VT = {
   limo:        { n: 'STAR LIMO',      L: 7.2,  W: 2.0,  col: 0x1e1929, ms: 26, ac: 10, gr: 5.6, st: 1.45, cl: 4.7,  ch: 0.72, cx: -0.45, style: 'limo' },
   compact:     { n: 'CITY MICRO',     L: 3.2,  W: 1.75, col: 0x7ad645, ms: 24, ac: 15, gr: 5.3, st: 2.4,  cl: 1.85, ch: 0.78, cx: -0.2,  style: 'compact' },
   panelvan:    { n: 'SURF VAN',       L: 4.9,  W: 2.05, col: 0x45c4b0, ms: 23, ac: 10, gr: 5.3, st: 1.6,  cl: 3.55, ch: 1.15, cx: -0.4,  van: 1, style: 'panelvan' },
-  classic:     { n: 'VINTAGE 60S',    L: 5.0,  W: 2.0,  col: 0x7ec8e3, ms: 28, ac: 12, gr: 4.7, st: 1.8,  cl: 2.2,  ch: 0.70, cx: -0.15, style: 'classic' }
+  classic:     { n: 'VINTAGE 60S',    L: 5.0, W: 2.0,  col: 0x7ec8e3, ms: 28, ac: 12, gr: 4.7, st: 1.8,  cl: 2.2,  ch: 0.70, cx: -0.15, style: 'classic' },
+  // Stage 14: Vehicle Roster Batch 2 (+10 performance, heavy & emergency -> 32 total)
+  ambulance:   { n: 'EMS AMBULANCE',  L: 5.6, W: 2.2,  col: 0xf4efe6, ms: 28, ac: 12, gr: 5.4, st: 1.6,  cl: 3.9,  ch: 1.45, cx: -0.55, bh: 0.85, van: 1, style: 'ambulance' },
+  firetruck:   { n: 'FIRE ENGINE',    L: 7.4, W: 2.35, col: 0xd62828, ms: 24, ac: 9,  gr: 6.0, st: 1.35, cl: 1.85, ch: 1.25, cx: 2.35,  bh: 0.90, van: 1, style: 'firetruck' },
+  swat:        { n: 'TACTICAL VAN',   L: 5.8, W: 2.3,  col: 0x2b3240, ms: 26, ac: 11, gr: 5.8, st: 1.5,  cl: 3.85, ch: 1.35, cx: -0.45, bh: 0.95, van: 1, style: 'swat' },
+  towtruck:    { n: 'TOW TRUCK',      L: 5.6, W: 2.1,  col: 0xf4a261, ms: 23, ac: 10, gr: 5.3, st: 1.6,  cl: 1.75, ch: 1.05, cx: 1.25,  bh: 0.82, style: 'towtruck' },
+  dumptruck:   { n: 'DUMP TRUCK',     L: 6.4, W: 2.35, col: 0xe9c46a, ms: 19, ac: 7,  gr: 6.2, st: 1.3,  cl: 1.65, ch: 1.25, cx: 1.85,  bh: 0.90, style: 'dumptruck' },
+  schoolbus:   { n: 'COAST BUS',      L: 8.4, W: 2.3,  col: 0xf9c74f, ms: 22, ac: 8,  gr: 6.0, st: 1.25, cl: 6.8,  ch: 1.30, cx: -0.45, bh: 0.85, van: 1, style: 'schoolbus' },
+  flatbed:     { n: 'FLATBED RIG',    L: 6.8, W: 2.25, col: 0x3b6ea5, ms: 22, ac: 8,  gr: 5.8, st: 1.35, cl: 1.7,  ch: 1.15, cx: 2.05,  bh: 0.85, style: 'flatbed' },
+  rally:       { n: 'RALLY TURBO',    L: 4.3, W: 2.02, col: 0x2a6fdb, ms: 38, ac: 21, gr: 4.1, st: 2.35, cl: 1.85, ch: 0.62, cx: -0.25, bh: 0.66, style: 'rally' },
+  driftcar:    { n: 'DRIFT SPEC',     L: 4.5, W: 2.05, col: 0xd91e78, ms: 37, ac: 20, gr: 3.1, st: 2.4,  cl: 1.8,  ch: 0.56, cx: -0.32, bh: 0.60, style: 'driftcar' },
+  monstercar:  { n: 'MONSTER TRUCK',  L: 5.2, W: 2.35, col: 0x52b732, ms: 28, ac: 15, gr: 4.6, st: 1.75, cl: 2.05, ch: 0.95, cx: 0.45,  bh: 1.22, style: 'monstercar' }
 };
