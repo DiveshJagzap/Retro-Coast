@@ -14,8 +14,7 @@ function buildNavGraph(area = KEY_LENTO) {
   const addNode = (id, x, z) => { const idx = navNodes.length; navNodes.push({ id, x, z }); adj.set(idx, []); return idx; };
   const link = (a, b, w) => { if (a === b) return; adj.get(a).push({ to: b, w }); adj.get(b).push({ to: a, w }); };
 
-  const hw = area.roads.highway;
-  const curveZ = hw.curveZ || (() => hw.z || 0);
+  const hw = area.roads.highway, curveZ = hw.curveZ || (() => hw.z || 0);
   const hwIdx = new Map();
   for (let x = hw.xMin; x <= hw.xMax; x += 20) hwIdx.set(x, addNode(`hw:${x}`, x, curveZ(x)));
   const xs = [...area.crossStreetsX].sort((a, b) => a - b);
@@ -87,7 +86,7 @@ const ensureNav = () => (_nav || (_nav = buildNavGraph(KEY_LENTO)));
 
 export function computeRoute(fromX, fromZ, toX, toZ, area = KEY_LENTO) {
   const nav = area === KEY_LENTO ? ensureNav() : buildNavGraph(area);
-  if (Math.hypot(toX - fromX, toZ - fromZ) < 24) return [{ x: fromX, z: fromZ }, { x: toX, z: toZ }];
+  if (Math.hypot(toX - fromX, toZ - fromZ) < 22) return [{ x: fromX, z: fromZ }, { x: toX, z: toZ }];
   const start = nearestNode(nav, fromX, fromZ), goal = nearestNode(nav, toX, toZ);
   if (start === goal) return [{ x: fromX, z: fromZ }, { x: toX, z: toZ }];
 
@@ -110,42 +109,68 @@ export function computeRoute(fromX, fromZ, toX, toZ, area = KEY_LENTO) {
   }
   if (prev[goal] === -1) return [{ x: fromX, z: fromZ }, { x: toX, z: toZ }];
 
-  const pts = [];
-  for (let cur = goal; cur !== -1; cur = prev[cur]) pts.push({ x: nav.nodes[cur].x, z: nav.nodes[cur].z });
-  pts.reverse();
-  return [{ x: fromX, z: fromZ }, ...pts, { x: toX, z: toZ }];
+  const roadPts = [];
+  for (let cur = goal; cur !== -1; cur = prev[cur]) roadPts.push({ x: nav.nodes[cur].x, z: nav.nodes[cur].z });
+  roadPts.reverse();
+  return [{ x: fromX, z: fromZ }, ...roadPts, { x: toX, z: toZ }];
 }
 
 export const GPS = {
   target: null,
   route: [],
+  roadPts: [],
   lastRecompute: 0,
   arrivedFlash: 0,
+  rerouteCount: 0,
+
   setWaypoint(wx, wz, label = 'WAYPOINT', fromX = 0, fromZ = 0) {
     this.target = { x: wx, z: wz, label };
-    this.route = computeRoute(fromX, fromZ, wx, wz);
+    const full = computeRoute(fromX, fromZ, wx, wz);
+    this.roadPts = full.slice(1);
+    this.route = full;
     this.lastRecompute = Date.now();
     this.arrivedFlash = 0;
     return this.route;
   },
-  clear() { this.target = null; this.route = []; },
-  distanceTo(px, pz) { return this.target ? Math.round(Math.hypot(this.target.x - px, this.target.z - pz)) : 0; },
+  clear() { this.target = null; this.route = []; this.roadPts = []; },
+  distanceTo(px, pz) {
+    if (!this.target) return 0;
+    if (this.route.length < 2) return Math.round(Math.hypot(this.target.x - px, this.target.z - pz));
+    let total = 0;
+    for (let i = 1; i < this.route.length; i++) total += Math.hypot(this.route[i].x - this.route[i - 1].x, this.route[i].z - this.route[i - 1].z);
+    return Math.round(total);
+  },
   update(px, pz) {
     if (!this.target) return false;
     if (Math.hypot(this.target.x - px, this.target.z - pz) < 10) {
       this.clear(); this.arrivedFlash = Date.now() + 2000; return true;
     }
-    if (this.route.length >= 2) {
-      this.route[0] = { x: px, z: pz };
-      let minD = Infinity;
-      for (let i = 1; i < this.route.length; i++) {
-        const cp = closestPointOnSegment(px, pz, this.route[i - 1], this.route[i]);
-        if (cp.dist < minD) minD = cp.dist;
+
+    let bestIdx = 0, bestDist = Infinity, bestPt = null;
+    if (this.roadPts.length >= 2) {
+      for (let i = 0; i < this.roadPts.length - 1; i++) {
+        const cp = closestPointOnSegment(px, pz, this.roadPts[i], this.roadPts[i + 1]);
+        if (cp.dist < bestDist) { bestDist = cp.dist; bestIdx = i; bestPt = { x: cp.x, z: cp.z }; }
       }
-      if (minD > 20 && Date.now() - this.lastRecompute > 1500) {
-        this.route = computeRoute(px, pz, this.target.x, this.target.z);
-        this.lastRecompute = Date.now();
-      }
+    } else if (this.roadPts.length === 1) {
+      bestDist = Math.hypot(this.roadPts[0].x - px, this.roadPts[0].z - pz);
+    }
+
+    const now = Date.now();
+    if (bestDist > 16 && now - this.lastRecompute > 500) {
+      const full = computeRoute(px, pz, this.target.x, this.target.z);
+      this.roadPts = full.slice(1);
+      this.route = full;
+      this.lastRecompute = now;
+      this.rerouteCount++;
+      return false;
+    }
+
+    if (bestPt && this.roadPts.length >= 2) {
+      this.roadPts = [bestPt, ...this.roadPts.slice(bestIdx + 1)];
+      this.route = [{ x: px, z: pz }, ...this.roadPts];
+    } else {
+      this.route = [{ x: px, z: pz }, { x: this.target.x, z: this.target.z }];
     }
     return false;
   }
