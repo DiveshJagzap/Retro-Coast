@@ -56,7 +56,7 @@ export function bindUI() {
 
   // Controls tab
   $('swlk').onclick = () => { Save.d.moveMode = Save.d.moveMode === 'dpad' ? 'stick' : 'dpad'; uiSet(); Save.store(); };
-  $('sdr').onclick = () => { Save.d.driveMode = Save.d.driveMode === 'arrows' ? 'stick' : 'arrows'; uiSet(); Save.store(); };
+  $('sdr').onclick = () => { const order = ['pedals', 'arrows', 'stick']; Save.d.driveMode = order[(order.indexOf(Save.d.driveMode || 'pedals') + 1) % order.length]; uiSet(); Save.store(); };
   $('sc').onclick = () => { const d = Save.d; d.cs = CS[(CS.indexOf(d.cs) + 1) % CS.length]; uiSet(); resize(); Save.store(); };
   $('stm').onclick = () => {
     const order = ['auto', 'always', 'off'];
