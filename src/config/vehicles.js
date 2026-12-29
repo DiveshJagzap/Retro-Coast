@@ -33,5 +33,17 @@ export const VT = {
   flatbed:     { n: 'FLATBED RIG',    L: 6.8, W: 2.25, col: 0x3b6ea5, ms: 22, ac: 8,  gr: 5.8, st: 1.35, cl: 1.7,  ch: 1.15, cx: 2.05,  bh: 0.85, style: 'flatbed' },
   rally:       { n: 'RALLY TURBO',    L: 4.3, W: 2.02, col: 0x2a6fdb, ms: 38, ac: 21, gr: 4.1, st: 2.35, cl: 1.85, ch: 0.62, cx: -0.25, bh: 0.66, style: 'rally' },
   driftcar:    { n: 'DRIFT SPEC',     L: 4.5, W: 2.05, col: 0xd91e78, ms: 37, ac: 20, gr: 3.1, st: 2.4,  cl: 1.8,  ch: 0.56, cx: -0.32, bh: 0.60, style: 'driftcar' },
-  monstercar:  { n: 'MONSTER TRUCK',  L: 5.2, W: 2.35, col: 0x52b732, ms: 28, ac: 15, gr: 4.6, st: 1.75, cl: 2.05, ch: 0.95, cx: 0.45,  bh: 1.22, style: 'monstercar' }
+  monstercar:  { n: 'MONSTER TRUCK',  L: 5.2, W: 2.35, col: 0x52b732, ms: 28, ac: 15, gr: 4.6, st: 1.75, cl: 2.05, ch: 0.95, cx: 0.45,  bh: 1.22, style: 'monstercar' },
+  // Stage 15: Bikes, Boats, Jet Ski, Golf Cart & Helicopter (+11 -> 43 total)
+  sportbike:   { n: 'APEX BIKE',      L: 2.4, W: 0.85, col: 0xe63946, ms: 44, ac: 26, gr: 4.2, st: 2.8,  cl: 1.0,  ch: 0.55, cx: 0.0,   bh: 0.62, bike: 1, style: 'sportbike' },
+  cruiser:     { n: 'COAST CHOPPER',  L: 2.7, W: 0.95, col: 0x1fb5a8, ms: 34, ac: 18, gr: 4.6, st: 2.45, cl: 1.1,  ch: 0.50, cx: -0.1,  bh: 0.56, bike: 1, style: 'cruiser' },
+  scooter:     { n: 'VESPA SCOOTER',  L: 2.0, W: 0.78, col: 0xff8fb1, ms: 22, ac: 14, gr: 5.2, st: 2.9,  cl: 0.8,  ch: 0.55, cx: 0.0,   bh: 0.52, bike: 1, style: 'scooter' },
+  dirtbike:    { n: 'TRAIL BIKE',     L: 2.3, W: 0.82, col: 0xff7b29, ms: 35, ac: 22, gr: 4.4, st: 2.9,  cl: 0.9,  ch: 0.52, cx: 0.0,   bh: 0.68, bike: 1, style: 'dirtbike' },
+  jetski:      { n: 'WAVE RUNNER',    L: 3.1, W: 1.25, col: 0xffcf33, ms: 24, ac: 14, gr: 1.8, st: 2.1,  cl: 1.1,  ch: 0.55, cx: 0.1,   bh: 0.45, boat: 1, style: 'jetski' },
+  speedboat:   { n: 'STINGRAY BOAT',  L: 6.0, W: 2.05, col: 0xe63946, ms: 26, ac: 12, gr: 1.4, st: 1.6,  cl: 1.9,  ch: 0.70, cx: 0.3,   bh: 0.65, boat: 1, style: 'speedboat' },
+  yacht:       { n: 'SUN YACHT',      L: 8.8, W: 2.9,  col: 0xf4efe6, ms: 16, ac: 5,  gr: 1.1, st: 0.95, cl: 4.4,  ch: 1.65, cx: -0.2,  bh: 1.05, boat: 1, style: 'yacht' },
+  fishingboat: { n: 'SHRIMP TRAWLER', L: 6.8, W: 2.5,  col: 0x2f8f83, ms: 14, ac: 5,  gr: 1.2, st: 1.1,  cl: 2.2,  ch: 1.45, cx: 0.9,   bh: 0.88, boat: 1, style: 'fishingboat' },
+  inflatable:  { n: 'ZODIAC RAFT',    L: 4.0, W: 1.85, col: 0xf26419, ms: 19, ac: 10, gr: 1.7, st: 1.85, cl: 1.2,  ch: 0.50, cx: 0.0,   bh: 0.46, boat: 1, style: 'inflatable' },
+  golfcart:    { n: 'RESORT CART',    L: 2.9, W: 1.45, col: 0xf4efe6, ms: 17, ac: 10, gr: 5.5, st: 2.5,  cl: 1.85, ch: 1.12, cx: -0.05, bh: 0.48, style: 'golfcart' },
+  heli:        { n: 'SKY CHOPPER',    L: 6.6, W: 2.2,  col: 0x2a6fdb, ms: 42, ac: 18, gr: 2.4, st: 2.2,  cl: 2.4,  ch: 1.25, cx: 0.65,  bh: 0.95, heli: 1, style: 'heli' }
 };
