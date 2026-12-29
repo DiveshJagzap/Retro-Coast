@@ -40,11 +40,10 @@ export const Game = {
     const u = $('use'), p = $('pr'), sb = $('spdbox');
     const on = !!(v || P.veh);
     u.style.display = on ? 'block' : 'none';
-    u.textContent = 'EXIT';
-    u.style.background = '#d64045';
-    u.style.color = '#ffffff';
-
     if (P.veh) {
+      u.textContent = 'EXIT';
+      u.style.background = '#d64045';
+      u.style.color = '#ffffff';
       p.style.display = 'none';
       sb.style.display = 'block';
       const kmh = Math.round(Math.hypot(P.vx, P.vz) * 3.6);
@@ -58,11 +57,15 @@ export const Game = {
       sb.style.display = 'none';
       p.style.display = on ? 'block' : 'none';
       if (v) {
-        const t = 'E / USE: ENTER ' + v.name;
+        u.textContent = v.boat ? 'BOARD' : 'ENTER';
+        u.style.background = v.boat ? '#3a86ff' : '#2fb5a8';
+        u.style.color = v.boat ? '#ffffff' : '#1b1024';
+        const t = 'E / ' + (v.boat ? 'BOARD ' : 'ENTER ') + v.name;
         if (p.textContent !== t) p.textContent = t;
       }
     }
   },
+
   hud() {
     $('cash').textContent = '$' + Save.d.cash;
     document.querySelectorAll('#st i').forEach((e, i) => e.className = i < this.wanted ? 'on' : '');
