@@ -131,7 +131,41 @@ export function veh(t, x, z, h, col) {
         g.add(sg);
         bx(0.95, 0.55, 0.05, BK, s.cx + 0.95, y0 + bh + 0.48, q[0] * (W / 2 + 0.02), 1);
       });
+        } else if (s.style === 'ambulance') {
+      bx(s.cl, s.ch, W * 0.96, 0xf4efe6, s.cx, y0 + bh, 0, 1);
+      bx(s.cl + 0.06, 0.22, W * 0.99, 0xd62828, s.cx, y0 + bh + 0.16, 0, 0);
+      const ws = bx(0.12, s.ch * 0.56, W * 0.86, GL, s.cx + s.cl / 2 + 0.08, y0 + bh + 0.22, 0, 1);
+      ws.rotation.z = 0.22;
+      [-1, 1].forEach(k => {
+        bx(0.55, 0.18, 0.06, 0xd62828, s.cx - 0.5, y0 + bh + 0.82, k * (W / 2 + 0.02), 0);
+        bx(0.18, 0.55, 0.06, 0xd62828, s.cx - 0.5, y0 + bh + 0.64, k * (W / 2 + 0.02), 0);
+      });
+      bx(0.36, 0.2, 0.72, 0xd62828, s.cx + 1.25, y0 + bh + s.ch + 0.1, 0.4, 1);
+      bx(0.36, 0.2, 0.72, 0x2a6fdb, s.cx + 1.25, y0 + bh + s.ch + 0.1, -0.4, 1);
+    } else if (s.style === 'firetruck') {
+      bx(s.cl, s.ch, W * 0.94, 0xd62828, s.cx, y0 + bh, 0, 1);
+      const ws = bx(0.12, s.ch * 0.62, W * 0.86, GL, s.cx + s.cl / 2 + 0.08, y0 + bh + 0.22, 0, 1);
+      ws.rotation.z = 0.16;
+      bx(4.8, 1.55, W * 0.98, 0xb81d1d, -1.0, y0 + bh - 0.04, 0, 1);
+      bx(4.84, 0.18, W * 1.01, 0xf4efe6, -1.0, y0 + bh + 0.55, 0, 0);
+      bx(4.4, 0.16, 0.72, GR, -0.95, y0 + bh + 1.52, 0, 1);
+      [-1, 1].forEach(k => bx(4.2, 0.08, 0.1, 0xf4efe6, -0.95, y0 + bh + 1.68, k * 0.28, 0));
+      bx(0.36, 0.22, 0.95, 0xff4d4d, s.cx + 0.2, y0 + bh + s.ch + 0.12, 0, 1);
+    } else if (s.style === 'swat') {
+      bx(s.cl, s.ch, W * 0.98, 0x2b3240, s.cx, y0 + bh, 0, 1);
+      bx(s.cl * 0.96, 0.12, W * 1.0, 0x181c24, s.cx, y0 + bh + s.ch, 0, 1);
+      bx(0.12, 0.45, W * 0.8, GL, s.cx + s.cl / 2 + 0.06, y0 + bh + 0.36, 0, 1);
+      bx(0.85, 0.18, 0.85, 0x181c24, -0.4, y0 + bh + s.ch + 0.12, 0, 1);
+      bx(0.3, 0.65, W * 0.88, GR, L / 2 + 0.22, y0 - 0.02, 0, 1);
+      bx(0.36, 0.18, 0.7, 0x2a6fdb, s.cx + 1.2, y0 + bh + s.ch + 0.1, 0, 1);
+    } else if (s.style === 'schoolbus') {
+      bx(s.cl, s.ch, W * 0.96, 0xf9c74f, s.cx, y0 + bh, 0, 1);
+      bx(s.cl * 0.98, 0.12, W * 0.98, 0xe0aa2c, s.cx, y0 + bh + s.ch, 0, 1);
+      bx(s.cl * 0.86, 0.56, W * 0.99, GL, s.cx - 0.15, y0 + bh + 0.35, 0, 0);
+      bx(s.cl * 0.99, 0.14, W * 1.01, BK, s.cx, y0 + bh * 0.62, 0, 0);
+      bx(0.12, s.ch * 0.62, W * 0.88, GL, s.cx + s.cl / 2 + 0.06, y0 + bh + 0.32, 0, 1);
     } else if (s.style === 'garbage') {
+
       // Green Key Lento Sanitation Garbage Truck matching 33568.jpg
       bx(s.cl, s.ch, W * 0.92, 0xe8e0cf, s.cx, y0 + bh, 0, 1); // White cab
       const ws = bx(0.12, s.ch * 0.65, W * 0.84, GL, s.cx + s.cl / 2 + 0.06, y0 + bh + 0.22, 0, 1);
