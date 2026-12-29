@@ -374,3 +374,10 @@ export const FullMap = {
     if (zp) zp.textContent = this.zoom.toFixed(1) + '×';
   }
 };
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => FullMap.ensureDOM());
+  } else {
+    FullMap.ensureDOM();
+  }
+}
