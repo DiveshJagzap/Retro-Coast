@@ -48,7 +48,7 @@ async function boot(){
       Light.set(Light.h);
     }],
     ['Preparing the player',()=>{
-      P.g=person({shirt:0xffffff,pants:0x2d5fa8,skin:0xe0a878,hair:0x2a1a14,line:true,billboard:true});
+      P.g=person({shirt:0xffffff,pants:0x2d5fa8,skin:0xe0a878,hair:0x2a1a14,line:true});
       P.x=Save.d.x;
       P.z=Save.d.z;
     }],
