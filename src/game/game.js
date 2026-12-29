@@ -40,6 +40,10 @@ export const Game = {
     const u = $('use'), p = $('pr'), sb = $('spdbox');
     const on = !!(v || P.veh);
     u.style.display = on ? 'block' : 'none';
+    u.textContent = 'EXIT';
+    u.style.background = '#d64045';
+    u.style.color = '#ffffff';
+
     if (P.veh) {
       p.style.display = 'none';
       sb.style.display = 'block';
