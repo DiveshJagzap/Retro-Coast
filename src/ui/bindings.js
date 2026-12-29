@@ -87,7 +87,7 @@ export function bindUI() {
   $('sdef').onclick = () => {
     Object.assign(Save.d, {
       fov: 100, uiScale: 1, ctrlOpacity: 1, deadzone: 0.15, pixelMode: 0,
-      moveMode: 'stick', driveMode: 'stick', swapSides: 0,
+      moveMode: 'stick', driveMode: 'pedals', swapSides: 0,
       haptics: 1, showFps: 0, showMm: 1, showHints: 1,
       touchMode: 'auto', cs: 1, auto: 1, vm: 0.8, vs: 0.8, va: 0.5, mute: 0
     });
