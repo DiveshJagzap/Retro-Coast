@@ -401,7 +401,30 @@ export function car(x, z, col, ry, pol) {
   veh(pol ? 'police' : 'sedan', x, z, ry + PI / 2, pol ? undefined : col);
 }
 
+function pickWeighted(pool) {
+  const total = pool.reduce((sum, item) => sum + (item.w || 1), 0);
+  let r = Math.random() * total;
+  for (const item of pool) {
+    r -= item.w || 1;
+    if (r <= 0) return item.t;
+  }
+  return pool[0].t;
+}
+
 export function spawn(cfg = KEY_LENTO.spawns) {
   cfg.vehicles.forEach(s => veh(s.type, s.x, s.z, s.h, s.color));
+  const pools = cfg.parkingPools || {};
+  const cols = cfg.parkingColors || [];
+  const fixedCol = new Set(['police', 'taxi', 'ambulance', 'firetruck', 'swat', 'schoolbus', 'garbage', 'frosty', 'yacht', 'heli']);
+  (cfg.parkingSpots || []).forEach(spot => {
+    if (Math.random() > (spot.chance ?? 0.65)) return;
+    const pool = pools[spot.pool];
+    if (!pool || !pool.length) return;
+    const type = pickWeighted(pool);
+    const col = (!fixedCol.has(type) && cols.length) ? cols[(Math.random() * cols.length) | 0] : undefined;
+    const jitterH = spot.h + (Math.random() - 0.5) * 0.08;
+    veh(type, spot.x, spot.z, jitterH, col);
+  });
   Traffic.populate(cfg.traffic);
 }
+
