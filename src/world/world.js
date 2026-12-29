@@ -273,5 +273,4 @@ export function plants(area = KEY_LENTO, crossStreetsX = area.crossStreetsX) {
     }
   }
 
-  });
 }
