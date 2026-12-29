@@ -42,3 +42,4 @@ export function swing(g, ph, amp, yaw = 0) {
   u.L.rotation.x = Math.sin(ph) * amp; u.R.rotation.x = -Math.sin(ph) * amp;
   u.AL.rotation.x = -Math.sin(ph) * amp; u.AR.rotation.x = Math.sin(ph) * amp;
 }
+
