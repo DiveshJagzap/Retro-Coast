@@ -34,9 +34,10 @@ export function uiSet() {
   $('su').value = Math.round((d.uiScale || 1) * 100); $('suv').textContent = Math.round((d.uiScale || 1) * 100) + '%';
 
   // Controls tab
-  $('swlk').textContent = 'WALK: ' + (d.moveMode === 'dpad' ? 'D-PAD' : 
-    const dm = d.driveMode === 'arrows' ? 'ARROWS' : d.driveMode === 'stick' ? '1-STICK' : 'PEDALS';
+    $('swlk').textContent = 'WALK: ' + (d.moveMode === 'dpad' ? 'D-PAD' : 'STICK');
+  const dm = d.driveMode === 'arrows' ? 'ARROWS' : d.driveMode === 'stick' ? '1-STICK' : 'PEDALS';
   $('sdr').textContent = 'DRIVE: ' + dm;
+
   $('sc').textContent = 'SIZE: ' + CN[Math.max(0, CS.indexOf(d.cs))];
   $('stm').textContent = 'TOUCH: ' + String(d.touchMode || 'auto').toUpperCase();
   $('ssw').textContent = 'SWAP SIDES: ' + (d.swapSides ? 'ON' : 'OFF');
