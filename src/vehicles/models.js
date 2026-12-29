@@ -144,15 +144,40 @@ export function veh(t, x, z, h, col) {
         const sg = sign('SANITATION', '#f4efe6', '#2e8b4a', 2.6, 0.65, -0.9, y0 + bh + 0.95, q[0] * (W / 2 + 0.02), q[1]);
         g.add(sg);
       });
-    } else if (s.style === 'van') {
-      // Delivery cargo van with high roof & rear double doors
+    } else if (s.style === 'van' || s.style === 'panelvan') {
+      // Delivery cargo van or retro Surf Van with roof-strapped surfboards
       bx(s.cl, s.ch, W * 0.95, c, s.cx, y0 + bh, 0, 1);
-      bx(s.cl * 0.96, 0.12, W * 0.98, 0x2c3430, s.cx, y0 + bh + s.ch, 0, 1);
+      bx(s.cl * 0.96, 0.12, W * 0.98, s.style === 'panelvan' ? 0xf4efe6 : 0x2c3430, s.cx, y0 + bh + s.ch, 0, 1);
       const ws = bx(0.12, s.ch * 0.62, W * 0.86, GL, s.cx + s.cl / 2 + 0.08, y0 + bh + 0.25, 0, 1);
       ws.rotation.z = 0.28;
-      // Side panel seams
       [-1, 1].forEach(k => bx(1.05, 0.56, 0.06, GL, s.cx + 1.15, y0 + bh + 0.5, k * (W / 2 - 0.02), 1));
       bx(0.06, s.ch * 0.82, 0.08, BK, -L / 2 + 0.22, y0 + bh + 0.08, 0, 0);
+      if (s.style === 'panelvan') {
+        bx(s.cl * 0.98, 0.14, W * 0.99, 0xf4efe6, s.cx, y0 + bh * 0.45, 0, 0);
+        // Two vibrant surfboards strapped on roof rack
+        bx(2.85, 0.1, 0.52, 0xff6b8b, s.cx - 0.1, y0 + bh + s.ch + 0.14, -0.36, 1);
+        bx(2.65, 0.1, 0.48, 0xffcf33, s.cx - 0.05, y0 + bh + s.ch + 0.14, 0.36, 1);
+      }
+    } else if (s.style === 'convertible') {
+      // Open-top Sun Cruiser with raked windshield, cream seats & chrome roll hoop
+      const ws = bx(0.12, 0.66, W * 0.88, GL, s.cx + s.cl * 0.58, y0 + bh - 0.02, 0, 1);
+      ws.rotation.z = 0.58;
+      bx(1.85, 0.22, W * 0.84, 0x262030, s.cx - 0.1, y0 + bh - 0.04, 0, 0);
+      bx(0.55, 0.5, W * 0.78, CR, s.cx - 0.55, y0 + bh, 0, 1);
+      bx(0.35, 0.42, W * 0.78, CR, s.cx + 0.3, y0 + bh, 0, 1);
+      bx(0.16, 0.34, W * 0.78, GR, s.cx - 0.95, y0 + bh + 0.12, 0, 1);
+    } else if (s.style === 'buggy') {
+      // Open Dune Buggy with exposed roll-cage bars, bucket seats & rear engine block
+      bx(1.5, 0.36, W * 0.76, 0x25202e, -0.1, y0 + bh - 0.05, 0, 0);
+      bx(0.45, 0.52, W * 0.72, 0xd64045, -0.55, y0 + bh, 0, 1);
+      bx(0.75, 0.48, 0.95, GR, -L / 2 + 0.35, y0 + bh, 0, 1);
+      [-1, 1].forEach(k => {
+        bx(0.12, 0.95, 0.12, BK, 0.68, y0 + bh, k * W * 0.38, 1);
+        bx(0.12, 1.05, 0.12, BK, -0.82, y0 + bh, k * W * 0.38, 1);
+        bx(1.62, 0.12, 0.12, BK, -0.07, y0 + bh + 0.92, k * W * 0.38, 1);
+      });
+      bx(0.12, 0.12, W * 0.8, BK, -0.82, y0 + bh + 0.94, 0, 1);
+      bx(0.12, 0.12, W * 0.8, BK, 0.68, y0 + bh + 0.88, 0, 1);
     } else {
       // Passenger cabin + pillars + roof cap + sloped front & rear windshields
       bx(s.cl, s.ch, W * 0.9, GL, s.cx, y0 + bh, 0, 1);
