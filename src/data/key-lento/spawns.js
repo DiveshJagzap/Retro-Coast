@@ -30,11 +30,22 @@ export const SPAWNS = {
     { type: 'limo',        x: -2,    z: -74,   h: Math.PI / 2 },
     { type: 'compact',     x: -158,  z: 32,    h: -Math.PI / 2 },
     { type: 'classic',     x: 128,   z: -14.8, h: Math.PI / 2 },
+    // Stage 14 showcase performance, heavy & emergency vehicles
+    { type: 'ambulance',   x: -118,  z: -15.5, h: Math.PI / 2 },
+    { type: 'firetruck',   x: -136,  z: -15.5, h: Math.PI / 2 },
+    { type: 'swat',        x: -20,   z: -86,   h: Math.PI / 2 },
+    { type: 'towtruck',    x: -78,   z: -15.5, h: Math.PI / 2 },
+    { type: 'dumptruck',   x: 176,   z: -15.5, h: Math.PI / 2 },
+    { type: 'schoolbus',   x: 102,   z: -15.5, h: Math.PI / 2 },
+    { type: 'flatbed',     x: 162,   z: -88,   h: 0 },
+    { type: 'rally',       x: 34,    z: -14.8, h: Math.PI / 2 },
+    { type: 'driftcar',    x: 12,    z: -18.5, h: Math.PI / 2 },
+    { type: 'monstercar',  x: -120,  z: 96,    h: 0.25 },
     // Marina water spawn (beyond north shoreline)
     { type: 'boat',        x: 150,   z: -132,  h: Math.PI }
   ],
   traffic: {
-    types: ['sedan', 'coupe', 'taxi', 'muscle', 'pickup', 'suv', 'van', 'garbage', 'frosty', 'hatch', 'wagon', 'convertible', 'lowrider', 'minivan', 'compact', 'panelvan', 'classic'],
+    types: ['sedan', 'coupe', 'taxi', 'muscle', 'pickup', 'suv', 'van', 'garbage', 'frosty', 'hatch', 'wagon', 'convertible', 'lowrider', 'minivan', 'compact', 'panelvan', 'classic', 'ambulance', 'firetruck', 'towtruck', 'dumptruck', 'schoolbus', 'flatbed', 'rally', 'driftcar'],
     colors: [0x2a6fdb, 0xe4572e, 0xf9c74f, 0x8a9aa5, 0xd62828, 0x1fb5a8, 0x4f6d5c],
     lanes: [
       { z: 2.85, dir: 1, speed: 8.5, count: 4 },
