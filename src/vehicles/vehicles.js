@@ -6,6 +6,7 @@ import { P } from '../player/player.js';
 import { toast } from '../ui/ui.js';
 import { drivable, queryCols, water } from '../world/geometry.js';
 import { getNightMats } from '../world/nightLights.js';
+import { Dust } from './dust.js';
 
 export const Veh={list:[],
  near(){let b=null,d=3.6;for(const v of this.list){const e=Math.hypot(P.x-v.x,P.z-v.z)-v.s.L*.3;if(e<d){d=e;b=v}}return b},
@@ -22,9 +23,10 @@ export const Veh={list:[],
   if(d&&v.tailMeshes&&v.tailMeshes.length){const nextState=th<0&&vf<-.3?'rev':(brk||(th<0&&vf>.2))?'brake':'idle';if(v.lightState!==nextState){v.lightState=nextState;const tm=nextState==='rev'?nm.reverse:nextState==='brake'?nm.brake:nm.taillight;v.tailMeshes.forEach(m=>m.material=tm);v.brakeMeshes&&v.brakeMeshes.forEach(m=>m.visible=nextState==='brake')}}
   if(d&&Math.abs(vf)>.3)v.h+=-st*s.st*dt*Math.min(1,Math.abs(vf)/6)/(1+Math.abs(vf)/40)*(vf<0?-1:1);
   fx=Math.sin(v.h);fz=Math.cos(v.h);const mx=Math.cos(v.h),mz=-Math.sin(v.h),f2=v.vx*fx+v.vz*fz;let l2=v.vx*mx+v.vz*mz;l2*=Math.exp(-s.gr*(d&&brk?.25:1)*dt);v.vx=fx*f2+mx*l2;v.vz=fz*f2+mz*l2;
+  if(d)Dust.emitVehicle(v,th,brk,f2,l2,fx,fz,mx,mz);
   this.move(v,dt);
   if(d&&th&&Math.abs(f2)<.4){v.stuck+=dt;if(v.stuck>3){v.stuck=0;const bx=v.x-fx*2.5,bz=v.z-fz*2.5;if(v.boat?water(bx,bz):drivable(bx,bz)){v.x=bx;v.z=bz}v.hp=Math.max(v.hp,40);toast('RECOVERED')}}else v.stuck=0;
-  v.g.position.x=v.x;v.g.position.z=v.z;v.g.rotation.y=v.h-PI/2;if(v.boat)v.g.position.y=-.25+Math.sin(T*2+v.x)*.05}},
+  v.g.position.x=v.x;v.g.position.z=v.z;v.g.rotation.y=v.h-PI/2;if(v.boat)v.g.position.y=-.25+Math.sin(T*2+v.x)*.05}Dust.update(dt)},
  move(v,dt){const nx=v.x+v.vx*dt,nz=v.z+v.vz*dt,fx=Math.sin(v.h),fz=Math.cos(v.h),a=v.s.L*.4,ok=(x,z)=>v.boat?water(x,z):drivable(x,z);
   if(ok(nx+fx*a,nz+fz*a)&&ok(nx-fx*a,nz-fz*a)&&ok(nx,nz)){v.x=nx;v.z=nz;v.sx=nx;v.sz=nz}else{this.hit(v,Math.hypot(v.vx,v.vz));if(!v.boat&&v.sx!==undefined&&ok(v.sx,v.sz)){v.x=v.sx;v.z=v.sz}else if(!v.boat){const dl=Math.hypot(v.x,v.z)||1;v.x-=v.x/dl*.6;v.z-=v.z/dl*.6}v.vx*=-.35;v.vz*=-.35}
   const r=v.s.W*.55;for(const q of[a*.7,-a*.7]){const cx=v.x+fx*q,cz=v.z+fz*q,cols=queryCols(cx,cz,r);for(const c of cols){if(cx<c.x0-r||cx>c.x1+r||cz<c.z0-r||cz>c.z1+r)continue;const px=Math.max(c.x0,Math.min(cx,c.x1)),pz=Math.max(c.z0,Math.min(cz,c.z1));let dx=cx-px,dz=cz-pz,dd=Math.hypot(dx,dz);if(dd>=r)continue;

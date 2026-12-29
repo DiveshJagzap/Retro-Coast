@@ -11,16 +11,29 @@ const BASIS = computeOrthoBasis(OFF_X, OFF_Y, OFF_Z);
 export const CamC = {
   x: 6,
   z: -12.5,
+  leadX: 0,
+  leadZ: 0,
   snap: true,
   update(dt) {
     const a = 1 - Math.exp(-7 * dt);
+    const la = 1 - Math.exp(-3.2 * dt);
     const targetZoom = 1 / (1 + (P.veh ? Math.hypot(P.vx, P.vz) * 0.011 : 0));
     cam.zoom += (targetZoom - cam.zoom) * (1 - Math.exp(-3.5 * dt));
     cam.updateProjectionMatrix();
 
+    // Stage 6: smooth velocity-based camera look-ahead when driving (clamped so car stays framed on phones)
+    const leadScale = P.veh ? 0.58 : 0.22;
+    const rawLX = P.vx * leadScale;
+    const rawLZ = P.vz * leadScale;
+    const mag = Math.hypot(rawLX, rawLZ);
+    const maxLead = P.veh ? 8.0 : 2.0;
+    const clamp = mag > maxLead ? maxLead / mag : 1;
+    this.leadX += (rawLX * clamp - this.leadX) * la;
+    this.leadZ += (rawLZ * clamp - this.leadZ) * la;
+
     // Smooth continuous follow in world space
-    this.x += (P.x + P.vx * 0.32 - this.x) * a;
-    this.z += (P.z + P.vz * 0.32 - this.z) * a;
+    this.x += (P.x + this.leadX - this.x) * a;
+    this.z += (P.z + this.leadZ - this.z) * a;
 
     // 1-pixel camera snapping active ONLY in PIXEL MODE: ON; OFF glides silky-smooth.
     let sx = this.x, sy = 0, sz = this.z;

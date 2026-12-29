@@ -8,8 +8,8 @@ Honest status of all **52 stages** in `ROADMAP.md`.
 | 2 | 2.5D Renderer, Toon Lighting & PIXEL MODE | Ch. 1 | **DONE** (`4e3dc18`, `8fe2a02`) |
 | 3 | Expanded Key Lento Map, Chunking & Splines | Ch. 1 | **DONE** (`d3dd5a5`) |
 | 4 | Textures, Outlines, First 12 Cars & Props | Ch. 1 | **DONE** (`8fe2a02`) |
-| 5 | Night Headlights, Brake Lights & Lamp Glow Pools | Ch. 2 | **DONE** |
-| 6 | Camera Look-Ahead & Exhaust/Drift Dust | Ch. 2 | NOT STARTED |
+| 5 | Night Headlights, Brake Lights & Lamp Glow Pools | Ch. 2 | **DONE** (`e04b4bf`) |
+| 6 | Camera Look-Ahead & Exhaust/Drift Dust | Ch. 2 | **DONE** |
 | 7 | Tap-to-Open Full Map Overlay | Ch. 2 | NOT STARTED |
 | 8 | Tap-to-Set GPS Waypoint & Road Routing | Ch. 2 | NOT STARTED |
 | 9 | Player (Jason) 2D Pixel Billboard Sprite | Ch. 3 | NOT STARTED |
@@ -58,4 +58,4 @@ Honest status of all **52 stages** in `ROADMAP.md`.
 | 52 | Full Story Campaign (6–10 Missions) & Credits | Ch. 8 | NOT STARTED |
 
 ## Immediate Next Milestone
-Build and verify **Stage 6 — Camera Look-Ahead & Exhaust/Drift Dust**.
+Build and verify **Stage 7 — Tap-to-Open Full Map Overlay**.
