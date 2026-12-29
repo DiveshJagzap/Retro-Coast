@@ -8,6 +8,7 @@ import { spawn } from '../vehicles/models.js';
 import { COL, addCol, land, outline, queryNogo, rebuildSpatialChunks, walk } from './geometry.js';
 import { box, inst, plane, rep, spans } from './helpers.js';
 import { Occlusion } from './occlusion.js';
+import { buildTree, COAST_TREES, PARK_TREES, STREET_TREES, SWAMP_TREES } from './trees.js';
 import { clearNightRefs } from './nightLights.js';
 import {
   bar,
@@ -240,40 +241,37 @@ export function plants(area = KEY_LENTO, crossStreetsX = area.crossStreetsX) {
     return true;
   };
 
-  const palms = [], oaks = [], pc = [];
-  let n = 0;
-  while (palms.length < pCfg.target && n++ < pCfg.maxAttempts) {
+    // Stage 12: 24 vibrant outlined 3D tree types across coastal, street, park & swamp zones.
+  const coastPool = [...COAST_TREES, ...SWAMP_TREES];
+  const inlandPool = [...PARK_TREES, ...STREET_TREES];
+  let n = 0, coastCount = 0, inlandCount = 0, si = 0;
+
+  while (coastCount < pCfg.target && n++ < pCfg.maxAttempts) {
     const a = rnd(0, 2 * PI), s = island.shoreFn(a) * island.grassFn(a) * rnd(0.9, 1.04);
     const x = island.rx * s * Math.cos(a), z = island.rz * s * Math.sin(a);
     if (free(x, z, pCfg.radiusPad)) {
-      palms.push([x, 2.5, z, rnd(pCfg.scaleMin, pCfg.scaleMax), rnd(0.8, 1.3), rnd(0, 6)]);
-      addCol({ x0: x - 0.3, x1: x + 0.3, z0: z - 0.3, z1: z + 0.3 });
+      const id = coastPool[coastCount % coastPool.length];
+      buildTree(id, x, z, rnd(pCfg.scaleMin, pCfg.scaleMax), rnd(0, 2 * PI), false);
+      addCol({ x0: x - 0.32, x1: x + 0.32, z0: z - 0.32, z1: z + 0.32 });
+      coastCount++;
     }
   }
   n = 0;
-  while (oaks.length < oCfg.target && n++ < oCfg.maxAttempts) {
+  while (inlandCount < oCfg.target && n++ < oCfg.maxAttempts) {
     const x = rnd(-island.rx + 18, island.rx - 18), z = rnd(-island.rz + 8, island.rz - 8);
     if (Math.hypot(x / island.rx, z / island.rz) < oCfg.maxEllipse && free(x, z, oCfg.radiusPad)) {
-      oaks.push([x, 2, z, rnd(0.9, 1.3), rnd(0.9, 1.2)]);
-      addCol({ x0: x - 0.4, x1: x + 0.4, z0: z - 0.4, z1: z + 0.4 });
+      const id = inlandPool[inlandCount % inlandPool.length];
+      buildTree(id, x, z, rnd(0.88, 1.24), rnd(0, 2 * PI), true);
+      addCol({ x0: x - 0.38, x1: x + 0.38, z0: z - 0.38, z1: z + 0.38 });
+      inlandCount++;
     }
   }
   for (let x = poCfg.xStart; x < poCfg.xEnd; x += poCfg.step) {
-    if (!crossStreetsX.some(c => Math.abs(x - c) < poCfg.crossGap)) pc.push([x, 2, curveZ(x), 1.1, 1.1]);
+    if (!crossStreetsX.some(c => Math.abs(x - c) < poCfg.crossGap)) {
+      const id = STREET_TREES[si++ % STREET_TREES.length];
+      buildTree(id, x, curveZ(x), 1.06, rnd(0, 2 * PI), true);
+    }
   }
-  inst(new THREE.CylinderGeometry(0.18, 0.3, 5, 5), 0x8a6034, palms);
-  inst(new THREE.IcosahedronGeometry(1.9, 0).scale(1, 0.35, 1).translate(0, 5.2, 0), 0x2e9b4a, palms.map(p => [p[0], 0, p[2], p[3], p[3], p[5]]));
-  inst(new THREE.CylinderGeometry(0.3, 0.45, 4, 5), 0x6b4a2a, oaks);
-  inst(new THREE.IcosahedronGeometry(2.6, 0).translate(0, 4.4, 0), 0x3f8a36, oaks.map(p => [p[0], 0, p[2], p[3], p[4]]));
-  inst(new THREE.CylinderGeometry(0.25, 0.4, 4, 5), 0x6b4a2a, pc);
-  const pcCrownGeo = new THREE.IcosahedronGeometry(3.1, 0).scale(1, 0.5, 1).translate(0, 4.3, 0);
-  const pcCrownMat = TM.m('plain', 0xe8452c);
-  pc.forEach(p => {
-    const crown = new THREE.Mesh(pcCrownGeo, pcCrownMat);
-    crown.position.set(p[0], 0, p[2]);
-    crown.scale.set(p[3], p[4], p[3]);
-    crown.castShadow = true;
-    scene.add(crown);
-    Occlusion.register(crown, p[0], p[2], 3.1 * p[3], 5.8);
+
   });
 }
