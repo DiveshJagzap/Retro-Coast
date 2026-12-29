@@ -220,7 +220,34 @@ export function veh(t, x, z, h, col) {
         bx(0.36, 0.2, 0.72, 0xd62828, s.cx, y0 + bh + s.ch + 0.14, 0.42, 1);
         bx(0.36, 0.2, 0.72, 0x2a6fdb, s.cx, y0 + bh + s.ch + 0.14, -0.42, 1);
         bx(0.24, 0.52, W * 0.78, GR, L / 2 + 0.24, y0, 0, 1);
-      }
+      } else if (s.style === 'hatch') {
+        bx(0.28, 0.12, W * 0.88, BK, -L / 2 + 0.3, y0 + bh + s.ch + 0.06, 0, 1);
+      } else if (s.style === 'wagon') {
+        [-1, 1].forEach(k => {
+          bx(L * 0.78, bh * 0.52, 0.06, 0x9c6638, -0.15, y0 + 0.2, k * (W / 2 + 0.02), 1, 'wood');
+          bx(s.cl * 0.76, 0.12, 0.09, GR, s.cx, y0 + bh + s.ch + 0.12, k * W * 0.34, 0);
+        });
+      } else if (s.style === 'lowrider') {
+        bx(L * 0.96, 0.1, W + 0.05, 0xf9c74f, 0, y0 + bh * 0.68, 0, 0);
+        bx(0.22, 0.14, W * 0.9, 0xf9c74f, -L / 2 + 0.18, y0 + bh + 0.02, 0, 1);
+      } else if (s.style === 'minivan') {
+        [-1, 1].forEach(k => {
+          bx(s.cl * 0.7, 0.12, 0.09, BK, s.cx, y0 + bh + s.ch + 0.12, k * W * 0.34, 0);
+          bx(0.08, bh * 0.78, 0.06, BK, -0.25, y0 + 0.08, k * (W / 2 + 0.02), 0);
+        });
+      } else if (s.style === 'limo') {
+        [-1, 1].forEach(k => {
+          bx(0.22, s.ch * 0.96, 0.09, BK, s.cx - 1.25, y0 + bh, k * (W * 0.45), 0);
+          bx(0.22, s.ch * 0.96, 0.09, BK, s.cx + 1.15, y0 + bh, k * (W * 0.45), 0);
+          bx(L * 0.96, 0.08, 0.06, GR, 0, y0 + bh * 0.72, k * (W / 2 + 0.02), 0);
+        });
+      } else if (s.style === 'classic') {
+        [-1, 1].forEach(k => {
+          bx(1.15, 0.36, 0.18, c, -L / 2 + 0.62, y0 + bh, k * (W / 2 - 0.1), 1);
+          bx(0.18, 0.12, 0.18, GR, -L / 2 + 0.08, y0 + bh + 0.28, k * (W / 2 - 0.1), 0);
+        });
+        bx(s.cl * 0.92, 0.16, W * 0.94, 0xf4efe6, s.cx, y0 + bh + s.ch, 0, 1);
+      }  
     }
   }
 
