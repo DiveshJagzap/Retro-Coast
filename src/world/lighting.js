@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import { STOPS } from '../config/lighting.js';
 import { PI } from '../core/util.js';
 import { hemi, scene, sun } from '../engine/renderer.js';
+import { isNightHour, updateNightLights } from './nightLights.js';
 
 export const c1 = new THREE.Color(), c2 = new THREE.Color();
 
 export const Light = {
   h: 15 + 16 / 60,
+  nightAmt: 0,
+  isNight: false,
   sunOff: new THREE.Vector3(30, 40, 25),
   set(h) {
     let i = 0;
@@ -25,10 +28,13 @@ export const Light = {
     hemi.color.set(a[3]).lerp(c2.set(b[3]), t);
     hemi.intensity = a[4] + (b[4] - a[4]) * t;
 
-    // Interpolate purple-tinted shadow bounce ground color (stop index 5)
     if (hemi.groundColor && a[5] !== undefined && b[5] !== undefined) {
       hemi.groundColor.set(a[5]).lerp(c2.set(b[5]), t);
     }
+
+    // Automatic night headlights, brake lights & street-lamp glow pools when hour >= 18 || hour < 6
+    this.isNight = isNightHour(h);
+    this.nightAmt = updateNightLights(h);
 
     const an = (h - 6) / 12 * PI;
     this.sunOff.set(-Math.cos(an) * 42, Math.max(14, Math.sin(an) * 45), 24);

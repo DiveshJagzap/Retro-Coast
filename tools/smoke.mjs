@@ -5,7 +5,7 @@ await build({ configFile: false, root, logLevel: 'error', resolve: { alias: [{ f
   build: { outDir: '.smoke', emptyOutDir: true, minify: false, cssCodeSplit: false, lib: { entry: 'src/main.js', formats: ['iife'], name: 'RC', fileName: () => 'rc.js' } } });
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
 const dom = new JSDOM(html, { pretendToBeVisual: true, runScripts: 'outside-only', url: 'http://localhost/' }); const w = dom.window;
-const ctx = new Proxy({}, { get: (o, k) => k == 'measureText' ? () => ({ width: 5 }) : () => {}, set: () => true });
+const ctx = new Proxy({}, { get: (o, k) => k == 'measureText' ? () => ({ width: 5 }) : (k == 'createRadialGradient' || k == 'createLinearGradient') ? () => ({ addColorStop: () => {} }) : () => {}, set: () => true });
 w.HTMLCanvasElement.prototype.getContext = () => ctx; w.Element.prototype.setPointerCapture = () => {};
 let q = []; w.requestAnimationFrame = (f) => { q.push(f); return 1; };
 const errs = []; w.addEventListener('error', (e) => errs.push(String(e.error && e.error.stack || e.message)));

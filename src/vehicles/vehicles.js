@@ -5,6 +5,7 @@ import { In } from '../input/input.js';
 import { P } from '../player/player.js';
 import { toast } from '../ui/ui.js';
 import { drivable, queryCols, water } from '../world/geometry.js';
+import { getNightMats } from '../world/nightLights.js';
 
 export const Veh={list:[],
  near(){let b=null,d=3.6;for(const v of this.list){const e=Math.hypot(P.x-v.x,P.z-v.z)-v.s.L*.3;if(e<d){d=e;b=v}}return b},
@@ -13,11 +14,12 @@ export const Veh={list:[],
   for(const o of[2.6,-2.6,4.2,-4.2]){const x=v.x-Math.cos(v.h)*o,z=v.z+Math.sin(v.h)*o;if(P.ok(x,z,v)){P.x=x;P.z=z;v.drv=false;P.veh=null;P.g.visible=true;P.vx=P.vz=0;P.g.position.set(x,.12,z);Controls.set('walk');return}}
   toast(v.boat?'MOVE NEXT TO A DOCK TO EXIT':'NO ROOM TO EXIT')},
  hit(v,s){if(s>3&&v.drv){v.hp=Math.max(0,v.hp-s*.9);Aud.bump(s)}},
- step(dt){const k=In.k,T=performance.now()/1000;for(const v of this.list){const s=v.s,d=v.drv;if(!d&&v.vx*v.vx+v.vz*v.vz<.0025){v.vx=v.vz=0;continue}
+ step(dt){const k=In.k,T=performance.now()/1000,nm=getNightMats();for(const v of this.list){const s=v.s,d=v.drv;if(!d&&v.vx*v.vx+v.vz*v.vz<.0025){v.vx=v.vz=0;if(v.lightState&&v.lightState!=='idle'){v.lightState='idle';v.tailMeshes&&v.tailMeshes.forEach(m=>m.material=nm.taillight);v.brakeMeshes&&v.brakeMeshes.forEach(m=>m.visible=false)}continue}
   let th=0,st=0;if(d){th=(k.KeyW||k.ArrowUp||In.jy>.35||Pad.y>.35||Pad.gas?1:0)-(k.KeyS||k.ArrowDown||In.jy<-.35||Pad.y<-.35||Pad.rev?1:0);st=Math.max(-1,Math.min(1,(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0)+In.jx+Pad.x))}
   let fx=Math.sin(v.h),fz=Math.cos(v.h),vf=v.vx*fx+v.vz*fz;const lx=Math.cos(v.h),lz=-Math.sin(v.h),vl=v.vx*lx+v.vz*lz;
   if(d&&v.hp>0){if(th>0)vf+=s.ac*dt*Math.max(0,1-Math.max(vf,0)/s.ms);else if(th<0){if(vf>.5)vf-=s.ac*1.6*dt;else vf=Math.max(vf-s.ac*.5*dt,-s.ms*.3)}}
   let dr=d?(th?.12:.6):2.5;const brk=!!(k.Space||Pad.brk);if(d&&brk)dr=1.5;vf*=Math.exp(-dr*dt*(v.boat?2:1));v.vx=fx*vf+lx*vl;v.vz=fz*vf+lz*vl;
+  if(d&&v.tailMeshes&&v.tailMeshes.length){const nextState=th<0&&vf<-.3?'rev':(brk||(th<0&&vf>.2))?'brake':'idle';if(v.lightState!==nextState){v.lightState=nextState;const tm=nextState==='rev'?nm.reverse:nextState==='brake'?nm.brake:nm.taillight;v.tailMeshes.forEach(m=>m.material=tm);v.brakeMeshes&&v.brakeMeshes.forEach(m=>m.visible=nextState==='brake')}}
   if(d&&Math.abs(vf)>.3)v.h+=-st*s.st*dt*Math.min(1,Math.abs(vf)/6)/(1+Math.abs(vf)/40)*(vf<0?-1:1);
   fx=Math.sin(v.h);fz=Math.cos(v.h);const mx=Math.cos(v.h),mz=-Math.sin(v.h),f2=v.vx*fx+v.vz*fz;let l2=v.vx*mx+v.vz*mz;l2*=Math.exp(-s.gr*(d&&brk?.25:1)*dt);v.vx=fx*f2+mx*l2;v.vz=fz*f2+mz*l2;
   this.move(v,dt);

@@ -7,6 +7,7 @@ import { car } from '../vehicles/models.js';
 import { COL, LM, NOGO, walk } from './geometry.js';
 import { box, door, hip, inst, lot, plane, sign, wins } from './helpers.js';
 import { Occlusion } from './occlusion.js';
+import { clearNightRefs, getNightMats, registerLampGlow } from './nightLights.js';
 import {
   barricade,
   basketballHoop,
@@ -164,21 +165,44 @@ export function misc(area = KEY_LENTO) {
     if ((x / bn.step) % 2 === 0) fireHydrant(x + 6.5, bz + 0.4);
   }
 
-  // Retro street lamps with arm + hood
+  // Retro street lamps with arm + hood + cheap additive night ground glow pools
   const sl = area.roads.streetlights;
-  const poles = [], arms = [], heads = [];
+  const poles = [], arms = [], heads = [], glows = [];
   for (let x = sl.xStart; x < sl.xEnd; x += sl.step) {
     const hz = curveZ(x);
     [-1, 1].forEach(k => {
       if (area.crossStreetsX.some(c => Math.abs(x - c) < sl.minCrossGap)) return;
+      const gx = x;
+      const gz = hz + k * (sl.zOffset - 1.15);
       poles.push([x, 2.7, hz + k * sl.zOffset, 1, 1]);
       arms.push([x, 5.4, hz + k * (sl.zOffset - 0.6), 1, 1]);
-      heads.push([x, 5.25, hz + k * (sl.zOffset - 1.15), 1, 1]);
+      heads.push([gx, 5.25, gz, 1, 1]);
+      glows.push([gx, 0.135, gz]);
     });
   }
   inst(new THREE.CylinderGeometry(0.11, 0.14, 5.4, 6), 0x353242, poles);
   inst(new THREE.BoxGeometry(0.18, 0.14, 1.3), 0x353242, arms);
-  inst(new THREE.BoxGeometry(0.7, 0.2, 0.48), 0xfff0a3, heads, 0);
+  const nightMats = getNightMats();
+  const headMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.2, 0.48), nightMats.lampHead, heads.length);
+  const glowMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(9.2, 9.2).rotateX(-Math.PI / 2), nightMats.lampGlow, glows.length);
+  const dummy = new THREE.Object3D();
+  heads.forEach((p, i) => {
+    dummy.position.set(p[0], p[1], p[2]);
+    dummy.scale.set(1, 1, 1);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    headMesh.setMatrixAt(i, dummy.matrix);
+  });
+  glows.forEach((p, i) => {
+    dummy.position.set(p[0], p[1], p[2]);
+    dummy.scale.set(1, 1, 1);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    glowMesh.setMatrixAt(i, dummy.matrix);
+  });
+  glowMesh.visible = false;
+  scene.add(headMesh, glowMesh);
+  registerLampGlow(glowMesh);
 
   // Power poles with wooden crossarms + sagging black catenary overhead wires (matches 33570.jpg)
   const pl = area.roads.powerLines;

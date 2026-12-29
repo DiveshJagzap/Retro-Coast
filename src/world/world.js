@@ -8,6 +8,7 @@ import { spawn } from '../vehicles/models.js';
 import { COL, addCol, land, outline, queryNogo, rebuildSpatialChunks, walk } from './geometry.js';
 import { box, inst, plane, rep, spans } from './helpers.js';
 import { Occlusion } from './occlusion.js';
+import { clearNightRefs } from './nightLights.js';
 import {
   bar,
   diner,
@@ -82,6 +83,7 @@ function addCurvedMedian(x0, x1, width, h, curveZ, step = 10) {
 export function buildWorld(area = KEY_LENTO) {
   const { island, roads, crossStreetsX } = area;
   Occlusion.clear();
+  clearNightRefs();
 
   // Ocean + shallows + sand + grass
   const oc = new THREE.Mesh(

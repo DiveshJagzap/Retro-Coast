@@ -7,6 +7,10 @@ import { TM } from '../engine/textures.js';
 import { Traffic } from './traffic.js';
 import { Veh } from './vehicles.js';
 import { EM, box, sign } from '../world/helpers.js';
+import { getNightMats, registerBeamMesh } from '../world/nightLights.js';
+
+const BEAM_GEO = new THREE.PlaneGeometry(6.6, 2.5).rotateX(-PI / 2);
+const BRAKE_GLOW_GEO = new THREE.PlaneGeometry(1.7, 1.0).rotateX(-PI / 2);
 
 export const WG = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 12).rotateX(PI / 2);
 export const HB = new THREE.CylinderGeometry(0.24, 0.24, 0.36, 8).rotateX(PI / 2);
@@ -44,8 +48,8 @@ export function veh(t, x, z, h, col) {
   g.rotation.y = h - PI / 2;
   scene.add(g);
 
-  const bx = (w, hh, d, cc, px, py, pz, e = 1, tex = 'plain') =>
-    box(w, hh, d, cc, px, py, pz, { p: g, e: e ? 1 : 0, t: tex });
+  const bx = (w, hh, d, cc, px, py, pz, e = 1, tex = 'plain', mat) =>
+    box(w, hh, d, cc, px, py, pz, { p: g, e: e ? 1 : 0, t: tex, mat });
 
   if (b) {
     // Detailed motorboat hull, bow, gunwale stripe, windshield, helm, bench, outboard motor
@@ -73,14 +77,30 @@ export function veh(t, x, z, h, col) {
     bx(0.09, 0.06, W * 0.48, GR, L / 2 + 0.06, y0 + bh * 0.48, 0, 0);
     bx(0.06, 0.2, 0.68, CR, -L / 2 - 0.06, y0 + bh * 0.34, 0, 1);
 
-    // Headlights, taillights & side mirrors
+    // Headlights, beam cones, taillights, brake glow & side mirrors
+    const nightMats = getNightMats();
+    const tailMeshes = [];
+    const brakeMeshes = [];
     [-1, 1].forEach(k => {
-      bx(0.12, 0.22, 0.44, 0xfff0a3, L / 2 + 0.03, y0 + bh * 0.58, k * W * 0.34, 1);
-      bx(0.12, 0.22, 0.44, 0xd62828, -L / 2 - 0.03, y0 + bh * 0.58, k * W * 0.34, 1);
+      bx(0.12, 0.22, 0.44, 0xfff0a3, L / 2 + 0.03, y0 + bh * 0.58, k * W * 0.34, 1, 'plain', nightMats.headlight);
+      const tail = bx(0.12, 0.22, 0.44, 0xd62828, -L / 2 - 0.03, y0 + bh * 0.58, k * W * 0.34, 1, 'plain', nightMats.taillight);
+      tailMeshes.push(tail);
+      const beam = new THREE.Mesh(BEAM_GEO, nightMats.beam);
+      beam.position.set(L / 2 + 3.25, 0.145, k * W * 0.34);
+      beam.visible = false;
+      g.add(beam);
+      registerBeamMesh(beam);
+      const bGlow = new THREE.Mesh(BRAKE_GLOW_GEO, nightMats.brakeGlow);
+      bGlow.position.set(-L / 2 - 0.72, 0.145, k * W * 0.34);
+      bGlow.visible = false;
+      g.add(bGlow);
+      brakeMeshes.push(bGlow);
       if (!s.van && s.style !== 'garbage') {
         bx(0.24, 0.14, 0.2, c, s.cx + s.cl / 2 - 0.12, y0 + bh + 0.1, k * (W / 2 + 0.12), 1);
       }
     });
+    g.userData.tailMeshes = tailMeshes;
+    g.userData.brakeMeshes = brakeMeshes;
 
     // Wheel arches / dark wells + 4 rimmed tires
     const wx = L * 0.32;
@@ -179,7 +199,12 @@ export function veh(t, x, z, h, col) {
     }
   }
 
-  const v = { g, x, z, h, vx: 0, vz: 0, s, hp: 100, r: s.L / 2, drv: false, stuck: 0, boat: !!b, name: s.n, sx: x, sz: z };
+  const v = {
+    g, x, z, h, vx: 0, vz: 0, s, hp: 100, r: s.L / 2, drv: false, stuck: 0, boat: !!b, name: s.n, sx: x, sz: z,
+    tailMeshes: g.userData.tailMeshes || [],
+    brakeMeshes: g.userData.brakeMeshes || [],
+    lightState: 'idle'
+  };
   Veh.list.push(v);
   return v;
 }

@@ -2,6 +2,16 @@
 
 All notable changes to **RETRO COAST — KEY LENTO** are recorded here.
 
+## [0.7.0] — 2026-12-28 (Stage 5: Night Headlights, Brake Lights & Lamp Glow Pools + 52-Stage Roadmap)
+### Added
+- `src/world/nightLights.js` — shared additive/emissive materials (zero extra `PointLight`s for mobile FPS): radial warm street-lamp ground glow pools, elongated vehicle headlight beam cones, bright emissive headlight/taillight lenses, brake/reverse lens states, and `isNightHour()` / `computeNightFactor()` activating at `hour >= 18 || hour < 6` (with smooth 30-min twilight ramps).
+- Saved full **52-stage roadmap** to `ROADMAP.md` and `PROGRESS.md` (Chapters 1–8, Stages 1–52).
+### Changed
+- `src/world/lighting.js` & `src/world/world.js` — wired `updateNightLights(h)` and `clearNightRefs()`.
+- `src/world/landmarks.js` — upgraded street lamps with emissive `lampHead` material and one instanced `AdditiveBlending` ground glow pool mesh under every street lamp.
+- `src/vehicles/models.js` & `src/vehicles/vehicles.js` — attached shared headlight beams, emissive headlight/taillight lenses, and toggleable brake/reverse taillight states + rear brake glow pools on all non-boat vehicles.
+- `tools/smoke.mjs` — added `createRadialGradient`/`createLinearGradient` stub to Canvas 2D mock for headless jsdom boot.
+
 ## [0.6.0] — 2026-12-25 (Stage 4: PIXEL MODE Toggle, Mipmaps, Outlines, Textures, Multi-Part Vehicles & Props)
 ### Added
 - `PIXEL MODE: OFF / ON` toggle (`#spix`) in Settings → GRAPHICS, persisted in `localStorage` (`rcKL1`), defaulting to `OFF` for crisp native DPR (`2.0 / 1.5 / 1.0`) readability on phones; `ON` caps pixelation at `px: 2` max (removed `px: 3` and `px: 4`).
