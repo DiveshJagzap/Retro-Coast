@@ -43,6 +43,7 @@ export function uiSet() {
   $('ssw').textContent = 'SWAP SIDES: ' + (d.swapSides ? 'ON' : 'OFF');
   $('shapt').textContent = 'HAPTICS: ' + (d.haptics ? 'ON' : 'OFF');
   $('shnt').textContent = 'HINTS: ' + (d.showHints ? 'ON' : 'OFF');
+  if ($('saim')) $('saim').textContent = 'AIM LINE: ' + (d.aimLine ? 'ON' : 'OFF');
   $('sop').value = Math.round((d.ctrlOpacity || 1) * 100); $('sopv').textContent = Math.round((d.ctrlOpacity || 1) * 100) + '%';
   $('sdz').value = Math.round((d.deadzone || 0.15) * 100); $('sdzv').textContent = Math.round((d.deadzone || 0.15) * 100) + '%';
   document.documentElement.style.setProperty('--cop', String(d.ctrlOpacity ?? 1));

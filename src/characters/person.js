@@ -281,14 +281,14 @@ export function person(o = {}) {
   return g;
 }
 
-export function swing(g, ph, amp) {
+export function swing(g, ph, amp, _yaw, aiming = false) {
   const u = g.userData;
   if (!u || !u.L) return;
   const s = Math.sin(ph);
   u.L.rotation.x = s * amp;
   u.R.rotation.x = -s * amp;
   u.AL.rotation.x = -s * amp * 0.88;
-  u.AR.rotation.x = s * amp * 0.88;
+  u.AR.rotation.x = aiming ? -Math.PI * 0.44 : (s * amp * 0.88);
   if (u.body) {
     const bob = Math.abs(s) * amp * 0.055;
     u.body.position.y = bob;

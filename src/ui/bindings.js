@@ -70,6 +70,10 @@ export function bindUI() {
     if (Save.d.showHints && Game.playing) $('hint').style.display = 'block';
     uiSet(); Save.store();
   };
+  if ($('saim')) $('saim').onclick = () => {
+    Save.d.aimLine = Save.d.aimLine ? 0 : 1;
+    uiSet(); Save.store();
+  };
   $('sop').oninput = e => { Save.d.ctrlOpacity = +e.target.value / 100; uiSet(); };
   $('sdz').oninput = e => { Save.d.deadzone = +e.target.value / 100; uiSet(); };
 
@@ -88,7 +92,7 @@ export function bindUI() {
     Object.assign(Save.d, {
       fov: 100, uiScale: 1, ctrlOpacity: 1, deadzone: 0.15, pixelMode: 0,
       moveMode: 'stick', driveMode: 'pedals', swapSides: 0,
-      haptics: 1, showFps: 0, showMm: 1, showHints: 1,
+      haptics: 1, showFps: 0, showMm: 1, showHints: 1, aimLine: 1,
       touchMode: 'auto', cs: 1, auto: 1, vm: 0.8, vs: 0.8, va: 0.5, mute: 0
     });
     setQ('HIGH'); uiSet(); resize(); Save.store(); toast('SETTINGS RESET');

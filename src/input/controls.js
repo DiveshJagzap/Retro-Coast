@@ -1,6 +1,7 @@
 import { Save } from '../core/save.js';
 import { $ } from '../core/util.js';
 import { Game } from '../game/game.js';
+import { Aim } from '../player/aim.js';
 
 let prevPause = false, prevUse = false;
 
@@ -36,6 +37,11 @@ export const Pad = {
     this.rev = bv(6) > 0.2;
     if (this.gas && this.y < 0.4) this.y = 1;
     if (this.rev && this.y > -0.4) this.y = -1;
+
+    // Right stick twin-stick aim (axes 2/3)
+    const rx = dz(l.axes[2] || 0);
+    const ry = -dz(l.axes[3] || 0);
+    Aim.setPadAim(rx, ry);
 
     // Buttons: A=run, B=handbrake, X/Y=enter-exit, Start=pause
     this.run = b(0);

@@ -76,6 +76,7 @@
   <div id="rctl" class="touch-zone">
     <button id="use" class="act-use">USE</button>
     <div id="rctl-main">
+      <div id="aimpad" data-modes="walk" aria-label="Aim Pad"><div id="aimknob"></div><span>AIM</span></div>
       <button id="run" class="act-run" data-hold="ShiftLeft" data-modes="walk">RUN</button>
       <button id="drift" class="act-brk" data-hold="Space" data-modes="drive">BRK</button>
       <button id="rev" class="act-rev" data-hold="KeyS" data-modes="drive">REV</button>
@@ -163,6 +164,7 @@
         <button id="ssw"></button>
         <button id="shapt"></button>
         <button id="shnt"></button>
+        <button id="saim"></button>
       </div>
       <label class="px sl"><span>BTN OPACITY</span><input id="sop" type="range" min="45" max="100" step="5"><b id="sopv"></b></label>
       <label class="px sl"><span>DEADZONE</span><input id="sdz" type="range" min="5" max="35" step="5"><b id="sdzv"></b></label>
@@ -198,6 +200,7 @@
 
     <div class="htab-pane on px" data-hpane="touch">
       <div class="ctrl-row"><b>MOVE</b><span>Left Stick or D-Pad (change in Settings)</span></div>
+      <div class="ctrl-row"><b>AIM</b><span>Drag right-side AIM pad (16-dir snap)</span></div>
       <div class="ctrl-row"><b>SPRINT</b><span>Hold RUN while walking</span></div>
       <div class="ctrl-row"><b>ENTER / EXIT</b><span>Tap USE when near a vehicle</span></div>
       <div class="ctrl-row"><b>DRIVE</b><span>GAS / REV / BRK + Stick or ◀ ▶ arrows</span></div>
@@ -206,6 +209,7 @@
 
     <div class="htab-pane px" data-hpane="kb">
       <div class="ctrl-row"><b>MOVE / STEER</b><span>WASD or Arrow Keys</span></div>
+      <div class="ctrl-row"><b>AIM</b><span>Move mouse cursor (16-dir snap)</span></div>
       <div class="ctrl-row"><b>RUN</b><span>Left / Right Shift</span></div>
       <div class="ctrl-row"><b>HANDBRAKE</b><span>Space</span></div>
       <div class="ctrl-row"><b>ENTER / EXIT</b><span>E or Enter</span></div>
@@ -214,6 +218,7 @@
 
     <div class="htab-pane px" data-hpane="pad">
       <div class="ctrl-row"><b>MOVE / STEER</b><span>Left Stick or D-Pad</span></div>
+      <div class="ctrl-row"><b>AIM</b><span>Right Stick (16-dir snap)</span></div>
       <div class="ctrl-row"><b>RUN</b><span>A / Cross</span></div>
       <div class="ctrl-row"><b>GAS / REVERSE</b><span>RT / LT triggers (or Up / Down)</span></div>
       <div class="ctrl-row"><b>HANDBRAKE</b><span>B / Circle</span></div>

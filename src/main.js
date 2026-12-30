@@ -13,6 +13,7 @@ import { Game } from './game/game.js';
 import { Wanted } from './game/wanted.js';
 import { NPC } from './npc/npc.js';
 import { P } from './player/player.js';
+import { Aim } from './player/aim.js';
 import { bindUI } from './ui/bindings.js';
 import { MM } from './ui/minimap.js';
 import { autoQ } from './ui/ui.js';
@@ -55,7 +56,7 @@ async function boot(){
     }],
     ['Binding controls',()=>bindUI()]
   ]);
-  window.__rc=Object.assign(Game,{debug:{P,Veh,Traffic,NPC,Wanted,COL,colChunks,roadGraph:KEY_LENTO.roadGraph,pedGraph:KEY_LENTO.pedGraph,walkable,land,Save}});
+  window.__rc=Object.assign(Game,{debug:{P,Aim,Veh,Traffic,NPC,Wanted,COL,colChunks,roadGraph:KEY_LENTO.roadGraph,pedGraph:KEY_LENTO.pedGraph,walkable,land,Save}});
   requestAnimationFrame(frame);
 }
 boot().catch(reportFatal);

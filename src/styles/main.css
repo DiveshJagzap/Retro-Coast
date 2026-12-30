@@ -101,7 +101,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
-#hud button,#joy,#dpad,#steer,#hint{pointer-events:auto}
+#hud button,#joy,#dpad,#steer,#aimpad,#hint{pointer-events:auto}
 
 #tl{
   position:absolute;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));
@@ -223,6 +223,24 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .act-rev{background:var(--cr);width:calc(64px*var(--j));height:calc(64px*var(--j));font-size:calc(13px*var(--j))!important}
 .act-brk{background:var(--red);color:var(--cr);width:calc(58px*var(--j));height:calc(58px*var(--j));font-size:calc(12px*var(--j))!important}
 .act-brk:hover{background:#ef6a42}
+
+/* Right-side 16-Direction Touch Aim Pad (Stage 22) */
+#aimpad{
+  position:relative;width:calc(96px*var(--j));height:calc(96px*var(--j));border-radius:50%;
+  background:radial-gradient(circle,var(--cr) 58%,var(--cr2) 100%);
+  border:3px solid var(--dk);box-shadow:var(--sh);touch-action:none;
+}
+#aimpad.on{background:#fff8e8;box-shadow:0 0 0 2px var(--yel),var(--sh)}
+#aimpad span{
+  position:absolute;left:0;right:0;bottom:calc(6px*var(--j));text-align:center;
+  font-size:calc(9px*var(--j));letter-spacing:1px;color:#6b5f73;pointer-events:none;
+}
+#aimknob{
+  position:absolute;left:50%;top:50%;width:calc(36px*var(--j));height:calc(36px*var(--j));
+  margin:calc(-18px*var(--j)) 0 0 calc(-18px*var(--j));border-radius:50%;
+  background:var(--red);border:2px solid var(--dk);box-shadow:0 0 0 2px var(--cr) inset;
+  pointer-events:none;
+}
 
 /* Hide touch controls when user picks OFF */
 #hud.no-touch .touch-zone{display:none!important}

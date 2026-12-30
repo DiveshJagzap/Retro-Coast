@@ -22,6 +22,7 @@ const DEFAULTS = {
   showFps: 0,
   showMm: 1,
   showHints: 1,
+  aimLine: 1,
   touchMode: 'auto'    // 'auto' | 'always' | 'off'
 };
 

@@ -4,6 +4,7 @@ import { nextQ } from '../engine/renderer.js';
 import { Game } from '../game/game.js';
 import { uiSet } from '../ui/ui.js';
 import { FullMap } from '../ui/fullmap.js';
+import { Aim } from '../player/aim.js';
 import { Controls } from './controls.js';
 
 export const In = { k: {}, jx: 0, jy: 0, run: false };
@@ -15,6 +16,11 @@ export function clearInput() {
   In.run = false;
   const knob = $('knob');
   if (knob) knob.style.transform = '';
+  const aknob = $('aimknob');
+  if (aknob) aknob.style.transform = '';
+  const apad = $('aimpad');
+  if (apad) apad.classList.remove('on');
+  Aim.clear();
   document.querySelectorAll('.dn').forEach(el => el.classList.remove('dn'));
 }
 
@@ -122,6 +128,49 @@ export function bindTouchControls() {
     b.addEventListener('pointerup', up);
     b.addEventListener('pointercancel', up);
     b.addEventListener('lostpointercapture', up);
+  });
+
+  // Right-side 16-Direction Touch Aim Pad (Stage 22)
+  const apad = $('aimpad'), aknob = $('aimknob');
+  if (apad && aknob) {
+    let apid = null;
+    const moveAim = e => {
+      const r = apad.getBoundingClientRect(), R = r.width / 2, M = R * 0.6;
+      let dx = e.clientX - r.left - R, dy = e.clientY - r.top - R;
+      const l = Math.hypot(dx, dy), m = Math.min(l, M);
+      if (l > 0) { dx *= m / l; dy *= m / l; }
+      aknob.style.transform = `translate(${dx}px,${dy}px)`;
+      const n = m / M;
+      const dz = Math.max(0.08, (Save.d.deadzone || 0.15) * 0.8);
+      if (n >= dz) Aim.setTouchAim(dx / M, -dy / M, true);
+    };
+    const endAim = e => {
+      if (e.pointerId !== apid) return;
+      apid = null;
+      aknob.style.transform = '';
+      apad.classList.remove('on');
+      Aim.setTouchAim(0, 0, false);
+    };
+    apad.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (apid !== null) return;
+      apid = e.pointerId;
+      apad.setPointerCapture(apid);
+      apad.classList.add('on');
+      Controls.haptic(6);
+      moveAim(e);
+    });
+    apad.addEventListener('pointermove', e => { if (e.pointerId === apid) moveAim(e); });
+    apad.addEventListener('pointerup', endAim);
+    apad.addEventListener('pointercancel', endAim);
+    apad.addEventListener('lostpointercapture', endAim);
+  }
+
+  // Desktop mouse cursor aiming (auto-engages on mouse movement while on foot)
+  addEventListener('pointermove', e => {
+    if (!Game.playing || Game.paused || FullMap.isOpen) return;
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    Aim.setMouseClient(e.clientX, e.clientY);
   });
 }
 
