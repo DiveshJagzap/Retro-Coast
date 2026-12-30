@@ -41,12 +41,13 @@ function applyWreck(v) {
   const skip = new Set(v.brakeMeshes || []);
   v.g.traverse(obj => {
     if (!obj.isMesh || skip.has(obj)) return;
+    if (obj.material && obj.material.side === THREE.BackSide) return;
     if (obj.material && obj.material.transparent && !obj.material.alphaTest) {
       obj.visible = false;
       return;
     }
     const c = obj.material && obj.material.color ? obj.material.color.getHex() : 0xffffff;
-    obj.material = (c === 0x1b1024 || c === 0x5ab0cc || c === 0xfff0a3 || c === 0xd62828) ? wm.dark : wm.body;
+    obj.material = (c === 0x1b1024 || c === 0x5ab0cc || c === 0x3b6f8c || c === 0x7fd4e8 || c === 0xfff0a3 || c === 0xd62828) ? wm.dark : wm.body;
   });
   v.brakeMeshes && v.brakeMeshes.forEach(m => { m.visible = false; });
   v.g.rotation.z = v.wreckTilt || 0.055;
