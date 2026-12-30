@@ -8,7 +8,7 @@ import { spawn } from '../vehicles/models.js';
 import { COL, addCol, land, outline, queryNogo, rebuildSpatialChunks, walk } from './geometry.js';
 import { box, inst, plane, rep, spans } from './helpers.js';
 import { Occlusion } from './occlusion.js';
-import { buildTree, COAST_TREES, PARK_TREES, STREET_TREES, SWAMP_TREES } from './trees.js';
+import { buildBush, buildHedge, buildTree, COAST_TREES, getGrassTuftGeo, PARK_TREES, STREET_TREES, SWAMP_TREES } from './trees.js';
 import { clearNightRefs } from './nightLights.js';
 import {
   bar,
@@ -273,4 +273,39 @@ export function plants(area = KEY_LENTO, crossStreetsX = area.crossStreetsX) {
     }
   }
 
+  // Revamp B: Low 2-tone bushes (with occasional tropical blossoms), trimmed hedges & single-draw-call grass tufts.
+  const flowerPal = [0, 0, 0xff6b9d, 0xffcf33, 0xff7b54, 0xc792ff];
+  let bCount = 0, tries = 0;
+  while (bCount < 46 && tries++ < 400) {
+    const x = rnd(-island.rx + 22, island.rx - 22);
+    const z = rnd(-island.rz + 10, island.rz - 10);
+    if (Math.hypot(x / island.rx, z / island.rz) < 0.88 && free(x, z, 1.8)) {
+      const fl = flowerPal[bCount % flowerPal.length];
+      buildBush(x, z, rnd(0.82, 1.25), rnd(0, 2 * PI), bCount % 2 ? 0x268238 : 0x1e7548, bCount % 2 ? 0x52bd48 : 0x3db86a, fl);
+      bCount++;
+    }
+  }
+
+  // Neat trimmed hedge accents flanking the highway grass median gaps
+  spans(roads.highway.xMin ?? -280, roads.highway.xMax ?? 280, roads.highway.intersectionGap).forEach((s, idx) => {
+    if (s[1] - s[0] > 28 && idx % 2 === 0) {
+      const hx = (s[0] + s[1]) * 0.5;
+      buildHedge(hx, curveZ(hx), 4.6, -Math.atan(roads.highway.curveSlope ? roads.highway.curveSlope(hx) : 0));
+    }
+  });
+
+  // Single InstancedMesh for ~140 grass tufts (1 draw call, castShadow = false)
+  const tufts = [];
+  let gTries = 0;
+  while (tufts.length < 140 && gTries++ < 700) {
+    const x = rnd(-island.rx + 18, island.rx - 18);
+    const z = rnd(-island.rz + 8, island.rz - 8);
+    if (Math.hypot(x / island.rx, z / island.rz) < 0.90 && free(x, z, 1.1)) {
+      const sc = rnd(0.75, 1.28);
+      tufts.push([x, 0.02, z, sc, sc, rnd(0, 2 * PI)]);
+    }
+  }
+  if (tufts.length) {
+    inst(getGrassTuftGeo(), 0x459e32, tufts, 0);
+  }
 }
