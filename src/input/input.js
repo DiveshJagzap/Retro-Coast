@@ -166,12 +166,32 @@ export function bindTouchControls() {
     apad.addEventListener('lostpointercapture', endAim);
   }
 
-  // Desktop mouse cursor aiming (auto-engages on mouse movement while on foot)
+  // Desktop mouse / trackpad cursor aiming (auto-engages on canvas movement, ignores HUD buttons/overlays)
+  const isUiTarget = t => Boolean(t && t.closest && t.closest('#hud button, #mm, .ov, #joy, #dpad, #steer, #aimpad, #hint'));
   addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') Controls.noteTouch(true);
     if (!Game.playing || Game.paused || FullMap.isOpen) return;
     if (e.pointerType && e.pointerType !== 'mouse') return;
+    if (isUiTarget(e.target)) return;
     Aim.setMouseClient(e.clientX, e.clientY);
   });
+  addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') Controls.noteTouch(true);
+    if (e.target && e.target.closest && e.target.closest('#hud button') && e.target.closest('#hud button').blur) {
+      e.target.closest('#hud button').blur();
+    }
+    if (!Game.playing || Game.paused || FullMap.isOpen) return;
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    if (e.button !== 0 || isUiTarget(e.target)) return;
+    Aim.setMouseHeld(true, e.clientX, e.clientY);
+  });
+  addEventListener('pointerup', e => {
+    if (!e.pointerType || e.pointerType === 'mouse') Aim.setMouseHeld(false, e.clientX, e.clientY);
+  });
+  document.addEventListener('pointerleave', () => Aim.setMouseHeld(false));
+  document.addEventListener('wheel', e => {
+    if (e.ctrlKey) e.preventDefault();
+  }, { passive: false });
 }
 
 document.addEventListener('contextmenu', e => e.preventDefault());

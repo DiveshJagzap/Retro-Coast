@@ -32,7 +32,7 @@ export function bindUI() {
   bindTabs('set-tabs', 'data-tab', 'data-pane');
   bindTabs('hlp-tabs', 'data-htab', 'data-hpane');
 
-  $('ct').disabled = !Save.has;
+  Game.syncSaveInfo();
   $('ng').onclick = () => { Controls.haptic(10); Game.start(false); };
   $('ct').onclick = () => { Controls.haptic(10); Game.start(true); };
   $('cb').onclick = () => {
@@ -102,16 +102,60 @@ export function bindUI() {
   $('use').addEventListener('pointerdown', e => { e.preventDefault(); Controls.haptic(10); Game.use(); });
   addEventListener('pointerdown', () => Aud.init(), { once: true });
 
-  // Pause & inline reset confirmation (no native browser confirm popup)
+  // Pause, manual device save, JSON export/import & inline reset confirmation
   $('mn').onclick = () => Game.pause(true);
   $('rs').onclick = () => Game.pause(false);
+  if ($('psv')) $('psv').onclick = () => { Controls.haptic(10); Game.save(true); };
+  if ($('pexp')) $('pexp').onclick = () => {
+    if (Game.playing) Game.save(false);
+    try {
+      const blob = new Blob([Save.exportData()], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'retro-coast-save.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('SAVE FILE DOWNLOADED');
+    } catch (e) {
+      toast('EXPORT FAILED');
+    }
+  };
+  const triggerImport = () => {
+    const inp = $('imp-file');
+    if (inp) { inp.value = ''; inp.click(); }
+  };
+  if ($('pimp')) $('pimp').onclick = triggerImport;
+  if ($('ct-imp')) $('ct-imp').onclick = triggerImport;
+  if ($('imp-file')) $('imp-file').onchange = async e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      if (!Save.importData(text)) {
+        toast('INVALID SAVE FILE');
+        return;
+      }
+      uiSet(); resize(); setQ(Save.d.q);
+      Game.syncSaveInfo();
+      if (Game.playing) Game.start(true);
+      toast('SAVE LOADED FROM DEVICE');
+    } catch (err) {
+      toast('COULD NOT READ FILE');
+    }
+  };
+
   $('rr').onclick = () => { $('rconfirm').style.display = 'flex'; };
   $('rr-no').onclick = () => { $('rconfirm').style.display = 'none'; };
   $('rr-yes').onclick = () => {
     $('rconfirm').style.display = 'none';
-    Save.reset(); Game.wanted = 0; Game.hud();
+    Save.reset(); Game.wanted = 0; P.hp = P.maxHp; P.yaw = 0; Game.hud(); Game.syncSaveInfo();
     P.x = 6; P.z = -12.5;
     if (P.veh) { P.veh.drv = false; P.veh = null; P.g.visible = true; }
+    P.g.position.set(P.x, 0.12, P.z);
+    P.g.rotation.y = 0;
     toast('PROGRESS ERASED');
     Game.pause(false);
   };
@@ -130,7 +174,10 @@ export function bindUI() {
   $('rf').onclick = fullscreen;
   addEventListener('resize', resize);
   addEventListener('orientationchange', () => setTimeout(resize, 200));
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { Game.save(); if (Game.playing) Game.pause(true); } });
+  const flushSave = () => { if (Game.playing) Game.save(false); else Save.store(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { flushSave(); if (Game.playing) Game.pause(true); } });
+  addEventListener('pagehide', flushSave);
+  addEventListener('beforeunload', flushSave);
 
   setQ(Save.d.q);
 }

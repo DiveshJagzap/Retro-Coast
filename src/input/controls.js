@@ -57,8 +57,24 @@ export const Pad = {
 
 export const Controls = {
   mode: 'walk',
+  seenTouch: false,
+  noteTouch(isTouch) {
+    if (isTouch && !this.seenTouch) {
+      this.seenTouch = true;
+      if (Save.d.touchMode === 'auto') this.applyLayout();
+    }
+  },
   isTouchDevice() {
-    return ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
+    if (this.seenTouch) return true;
+    try {
+      const coarse = matchMedia('(pointer:coarse)').matches;
+      const fine = matchMedia('(pointer:fine)').matches;
+      if (coarse && !fine) return true;
+      if (!fine && (('ontouchstart' in window) || navigator.maxTouchPoints > 0)) return true;
+    } catch (e) {
+      return ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    }
+    return false;
   },
   applyLayout() {
     const hud = $('hud');

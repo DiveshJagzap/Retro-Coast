@@ -96,6 +96,7 @@ export const FullMap = {
       return { dist: Math.hypot(a[1].x - a[0].x, a[1].y - a[0].y) };
     };
     cv.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       cv.setPointerCapture(e.pointerId);
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (ptrs.size === 1) { tapStart = { id: e.pointerId, x: e.clientX, y: e.clientY }; dragged = false; }
@@ -124,7 +125,24 @@ export const FullMap = {
       if (ptrs.size === 0) { tapStart = null; dragged = false; }
     });
     cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) lastDist = 0; tapStart = null; dragged = false; });
-    cv.addEventListener('wheel', e => { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 1.18 : 1 / 1.18); }, { passive: false });
+    cv.addEventListener('wheel', e => {
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 28 : e.deltaMode === 2 ? 240 : 1;
+      const dx = e.deltaX * unit;
+      const dy = e.deltaY * unit;
+      if (!e.ctrlKey && e.deltaMode === 0 && Math.abs(dx) > 1.5) {
+        // Laptop trackpad two-finger drag pans smoothly instead of jumping zoom
+        const sc = this.pixelsPerMeter();
+        this.cx = Math.max(-360, Math.min(360, this.cx + dx / sc));
+        this.cz = Math.max(-180, Math.min(180, this.cz + dy / sc));
+        this.draw();
+      } else {
+        // Proportional smooth zoom (handles trackpad pinch ctrlKey, 2-finger scroll, & mouse wheel)
+        const sens = e.ctrlKey ? 0.01 : 0.0022;
+        const factor = Math.max(0.78, Math.min(1.28, Math.exp(-dy * sens)));
+        this.zoomBy(factor);
+      }
+    }, { passive: false });
   },
 
   pixelsPerMeter() {

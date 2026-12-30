@@ -20,7 +20,7 @@
 html,body{
   margin:0;height:100%;overflow:hidden;background:#1b1024;
   font:700 13px "Pixelify Sans","Courier New",ui-monospace,monospace;
-  color:var(--dk);touch-action:none;
+  color:var(--dk);touch-action:none;overscroll-behavior:none;
 }
 #gl{position:fixed;inset:0;width:100%;height:100%;image-rendering:auto;display:block}
 #gl.pixel-mode{image-rendering:pixelated;image-rendering:crisp-edges}
@@ -38,6 +38,8 @@ button:active,button.dn{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--
 button:disabled{opacity:.45;cursor:not-allowed}
 .btn-primary{background:var(--grn)}
 .btn-primary:hover{background:#a2ec6c}
+.btn-save{background:var(--teal)}
+.btn-save:hover{background:#52efbb}
 .btn-danger{background:#f28b82}
 .btn-danger:hover{background:#f7a29b}
 
@@ -69,11 +71,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
   background:var(--yel);border:3px solid var(--dk);padding:4px 8px;
 }
 .ver-tag{font-size:10px;color:#6b5f73;letter-spacing:1.5px;margin-top:2px}
+.save-meta{
+  font-size:10px;letter-spacing:1px;color:#4a3d55;background:#fffaf0;
+  border:2px dashed #b9ac99;padding:3px 6px;margin-top:-2px;
+}
 
 .btn-col{display:flex;flex-direction:column;gap:7px}
 .btn-col button{width:100%;font-size:14px;padding:8px 10px}
 .btn-row{display:flex;gap:8px;justify-content:space-between}
-.btn-row button{flex:1}
+.btn-row button{flex:1;font-size:12px;padding:7px 6px}
 .confirm-box{background:#fff3e0;padding:8px;display:flex;flex-direction:column;gap:8px;font-size:12px}
 .help-inline{display:none;padding:7px 9px;text-align:left;line-height:1.4;font-size:11px;background:#fffaf0}
 

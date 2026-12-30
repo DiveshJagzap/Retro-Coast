@@ -97,8 +97,12 @@
     <div class="btn-col">
       <button id="ng" class="btn-primary">NEW GAME</button>
       <button id="ct" disabled>CONTINUE</button>
-      <button id="st2">SETTINGS</button>
-      <button id="cb">CONTROLS</button>
+      <div id="ct-meta" class="save-meta">NO DEVICE SAVE YET</div>
+      <div class="btn-row">
+        <button id="st2">SETTINGS</button>
+        <button id="cb">CONTROLS</button>
+        <button id="ct-imp">LOAD FILE</button>
+      </div>
     </div>
     <div id="help" class="px help-inline">
       MOVE: WASD / Arrows / Left Stick / D-Pad<br>
@@ -116,13 +120,22 @@
     <h2>PAUSED</h2>
     <div class="btn-col">
       <button id="rs" class="btn-primary">RESUME</button>
-      <button id="sg">SETTINGS</button>
-      <button id="rc">CONTROLS</button>
+      <button id="psv" class="btn-save">SAVE GAME</button>
+      <div id="psave-info" class="save-meta">SAVES AUTOMATICALLY ON DEVICE</div>
+      <div class="btn-row">
+        <button id="pexp">SAVE FILE</button>
+        <button id="pimp">LOAD FILE</button>
+      </div>
+      <div class="btn-row">
+        <button id="sg">SETTINGS</button>
+        <button id="rc">CONTROLS</button>
+      </div>
       <button id="rr" class="btn-danger">RESET PROGRESS</button>
       <button id="rt">TITLE SCREEN</button>
     </div>
+    <input id="imp-file" type="file" accept=".json,application/json" style="display:none">
     <div id="rconfirm" class="px confirm-box" style="display:none">
-      <div>Erase saved cash and position?</div>
+      <div>Erase saved cash, HP, clock, and position?</div>
       <div class="btn-row">
         <button id="rr-no">CANCEL</button>
         <button id="rr-yes" class="btn-danger">ERASE</button>

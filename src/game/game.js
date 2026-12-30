@@ -8,6 +8,7 @@ import { P } from '../player/player.js';
 import { ov, toast } from '../ui/ui.js';
 import { NPC } from '../npc/npc.js';
 import { Veh } from '../vehicles/vehicles.js';
+import { Light } from '../world/lighting.js';
 import { Wanted } from './wanted.js';
 
 export const Game = {
@@ -31,13 +32,29 @@ export const Game = {
       NPC.alert(x, z, 'EXPLOSION', radius);
     }
   },
+  syncSaveInfo() {
+    const summary = Save.summary();
+    const ctMeta = $('ct-meta');
+    if (ctMeta) ctMeta.textContent = summary;
+    const pInfo = $('psave-info');
+    if (pInfo) pInfo.textContent = summary;
+    const ct = $('ct');
+    if (ct) ct.disabled = !Save.has;
+  },
   start(cont) {
     if (!cont) Save.reset();
     P.x = Save.d.x; P.z = Save.d.z;
     if (!P.ok(P.x, P.z)) { P.x = 6; P.z = -12.5; }
-    P.hp = P.maxHp; P.invuln = 0;
+    P.yaw = cont && Number.isFinite(Save.d.yaw) ? Save.d.yaw : 0;
+    P.hp = cont && Number.isFinite(Save.d.hp) ? Math.max(1, Math.min(P.maxHp, Save.d.hp)) : P.maxHp;
+    P.invuln = 0;
+    if (cont && Number.isFinite(Save.d.tod)) {
+      Light.h = ((Save.d.tod % 24) + 24) % 24;
+      Light.set(Light.h);
+    }
     CamC.x = P.x; CamC.z = P.z;
     P.g.position.set(P.x, 0.12, P.z);
+    P.g.rotation.y = P.yaw;
     ov('none');
     $('hud').style.display = 'block';
     $('hint').style.display = Save.d.showHints ? 'block' : 'none';
@@ -48,6 +65,7 @@ export const Game = {
     this.playing = true;
     this.paused = false;
     this.hud();
+    this.syncSaveInfo();
     setQ(Save.d.q);
   },
   use() {
@@ -111,13 +129,19 @@ export const Game = {
     if (!this.playing) return;
     this.paused = p;
     if (p) clearInput();
+    if (p) this.save(false);
     ov(p ? 'pause' : 'none');
-    if (p) this.save();
   },
-  save() {
+  save(manual = false) {
     Save.d.x = +P.x.toFixed(1);
     Save.d.z = +P.z.toFixed(1);
+    Save.d.yaw = +P.yaw.toFixed(3);
+    Save.d.hp = Math.max(1, Math.round(P.hp || P.maxHp));
+    Save.d.tod = +Light.h.toFixed(3);
+    Save.d.savedAt = Date.now();
     Save.store();
+    this.syncSaveInfo();
+    if (manual) toast('GAME SAVED ON DEVICE');
   },
   title() {
     this.paused = false;
@@ -126,11 +150,11 @@ export const Game = {
     if (P.veh) { P.veh.drv = false; P.veh = null; P.g.visible = true; }
     Wanted.reset();
     $('use').style.display = $('pr').style.display = $('spdbox').style.display = 'none';
-    this.save();
+    this.save(false);
     Save.load();
     ov('title');
     $('hud').style.display = 'none';
-    $('ct').disabled = !Save.has;
+    this.syncSaveInfo();
   }
 };
 

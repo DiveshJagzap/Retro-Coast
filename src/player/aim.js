@@ -64,7 +64,10 @@ export const Aim = {
   holdT: 0,
   pointerNdcX: 0,
   pointerNdcY: 0,
+  lastClientX: -9999,
+  lastClientY: -9999,
   hasMouse: false,
+  mouseHeld: false,
   touchActive: false,
   touchX: 0,
   touchY: 0,
@@ -105,14 +108,29 @@ export const Aim = {
     this.indicator = g;
   },
 
-  setMouseClient(clientX, clientY, vw = innerWidth, vh = innerHeight) {
+  setMouseClient(clientX, clientY, vw = innerWidth, vh = innerHeight, force = false) {
     if (vw <= 0 || vh <= 0) return;
+    // Filter laptop trackpad micro-jitter and synthetic 0px hover events after UI closes
+    if (!force && this.lastClientX > -9000 && Math.hypot(clientX - this.lastClientX, clientY - this.lastClientY) < 2.2) {
+      return;
+    }
+    this.lastClientX = clientX;
+    this.lastClientY = clientY;
     this.pointerNdcX = (clientX / vw) * 2 - 1;
     this.pointerNdcY = -((clientY / vh) * 2 - 1);
     this.hasMouse = true;
     this.source = 'mouse';
     this.active = true;
-    this.holdT = 3.2;
+    this.holdT = 2.6;
+  },
+
+  setMouseHeld(down, clientX, clientY, vw = innerWidth, vh = innerHeight) {
+    this.mouseHeld = !!down;
+    if (down) {
+      this.setMouseClient(clientX, clientY, vw, vh, true);
+    } else if (this.source === 'mouse' && this.hasMouse) {
+      this.holdT = Math.min(this.holdT, 1.4);
+    }
   },
 
   setTouchAim(sx, sy, held = true) {
@@ -148,6 +166,9 @@ export const Aim = {
     this.active = false;
     this.touchActive = false;
     this.hasMouse = false;
+    this.mouseHeld = false;
+    this.lastClientX = -9999;
+    this.lastClientY = -9999;
     this.holdT = 0;
     this.source = 'none';
     if (this.indicator) this.indicator.visible = false;
@@ -158,6 +179,7 @@ export const Aim = {
     if (inVehicle) {
       this.active = false;
       this.touchActive = false;
+      this.mouseHeld = false;
       this.indicator.visible = false;
       return;
     }
@@ -181,26 +203,36 @@ export const Aim = {
         if (this.holdT === 0) this.active = false;
       }
     } else if (this.source === 'mouse' && this.hasMouse) {
-      // Intersect orthographic camera ray with player's horizontal aim plane
-      cam.updateMatrixWorld();
-      _ndc.set(this.pointerNdcX, this.pointerNdcY);
-      _ray.setFromCamera(_ndc, cam);
-      const dy = _ray.ray.direction.y;
-      if (Math.abs(dy) > 1e-4) {
-        const planeY = py + 0.95;
-        const t = (planeY - _ray.ray.origin.y) / dy;
-        const hx = _ray.ray.origin.x + _ray.ray.direction.x * t;
-        const hz = _ray.ray.origin.z + _ray.ray.direction.z * t;
-        const dx = hx - px;
-        const dz = hz - pz;
-        if (Math.hypot(dx, dz) > 0.18) {
-          this.worldX = hx;
-          this.worldZ = hz;
-          this.rawYaw = Math.atan2(dx, dz);
-          const s = snapAimAngle(this.rawYaw);
-          this.sector = s.sector;
-          this.yaw = s.yaw;
-          this.active = true;
+      if (this.mouseHeld) {
+        this.holdT = 2.6;
+      } else if (this.holdT > 0) {
+        this.holdT = Math.max(0, this.holdT - dt);
+        if (this.holdT === 0) {
+          this.active = false;
+          this.hasMouse = false;
+        }
+      }
+      if (this.active) {
+        // Intersect orthographic camera ray with player's horizontal aim plane
+        cam.updateMatrixWorld();
+        _ndc.set(this.pointerNdcX, this.pointerNdcY);
+        _ray.setFromCamera(_ndc, cam);
+        const dy = _ray.ray.direction.y;
+        if (Math.abs(dy) > 1e-4) {
+          const planeY = py + 0.95;
+          const t = (planeY - _ray.ray.origin.y) / dy;
+          const hx = _ray.ray.origin.x + _ray.ray.direction.x * t;
+          const hz = _ray.ray.origin.z + _ray.ray.direction.z * t;
+          const dx = hx - px;
+          const dz = hz - pz;
+          if (Math.hypot(dx, dz) > 0.18) {
+            this.worldX = hx;
+            this.worldZ = hz;
+            this.rawYaw = Math.atan2(dx, dz);
+            const s = snapAimAngle(this.rawYaw);
+            this.sector = s.sector;
+            this.yaw = s.yaw;
+          }
         }
       }
     } else {

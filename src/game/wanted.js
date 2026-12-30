@@ -128,7 +128,8 @@ function makeOfficer(idx) {
     idx, isSwat, g, gun,
     active: false, x: 0, z: 0, y: 0.12, yaw: 0,
     sp: isSwat ? 5.8 : 4.7,
-    fireCd: 0.8 + idx * 0.35
+    fireCd: 0.8 + idx * 0.35,
+    hitCd: 0
   };
 }
 
@@ -382,8 +383,16 @@ export const Wanted = {
       o.g.rotation.y = o.yaw;
 
       // Check arrest proximity (1-6 stars if trapped on foot or stopped in car)
+      if (o.hitCd > 0) o.hitCd = Math.max(0, o.hitCd - dt);
       const pSpeed = Math.hypot(P.vx, P.vz);
-      if (dist < (P.veh ? 2.75 : 1.85) && (!P.veh || pSpeed < 2.2)) {
+      if (P.veh && dist < 1.9 && pSpeed > 5.0 && o.hitCd <= 0) {
+        o.hitCd = 1.6;
+        const kx = (o.x - P.x) / dist, kz = (o.z - P.z) / dist;
+        const nx = o.x + kx * 2.4, nz = o.z + kz * 2.4;
+        if (!isPedBlocked(nx, nz, 0.35)) { o.x = nx; o.z = nz; }
+        Aud.bump(Math.min(10, pSpeed));
+        if (this._game) this._game.triggerCrime('HIT OFFICER', o.x, o.z);
+      } else if (dist < (P.veh ? 2.75 : 1.85) && (!P.veh || pSpeed < 2.2)) {
         nearArrest = true;
       }
 
