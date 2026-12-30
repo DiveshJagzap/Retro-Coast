@@ -90,24 +90,51 @@ export function buildRoadGraph(area) {
     const a = hwStops[i], b = hwStops[i + 1];
     const fromId = i === 0 ? 'hw-west-end' : `hw@${a}`;
     const toId = i === hwStops.length - 2 ? 'hw-east-end' : `hw@${b}`;
-    addSeg(`hw-e-${i}`, 'highway-lane', fromId, toId, sampleHighwaySegment(curveZ, a, b, laneOffsetE), 11.5);
-    addSeg(`hw-w-${i}`, 'highway-lane', toId, fromId, sampleHighwaySegment(curveZ, b, a, laneOffsetW), 11.5);
+    const eSeg = addSeg(`hw-e-${i}`, 'highway-lane', fromId, toId, sampleHighwaySegment(curveZ, a, b, laneOffsetE), 11.5);
+    const wSeg = addSeg(`hw-w-${i}`, 'highway-lane', toId, fromId, sampleHighwaySegment(curveZ, b, a, laneOffsetW), 11.5);
+    if (i === hwStops.length - 2) eSeg.wrapTo = 'hw-e-0';
+    if (i === 0) wSeg.wrapTo = `hw-w-${hwStops.length - 2}`;
   }
 
-  // Cross-street north/south lane splines (two-way, offset +-1.75 m)
+  // Cross-street north/south lane splines (two-way, offset +-1.75 m) with curved end turnarounds
   crossStreets.forEach(cs => {
-    const zTop = cs.z - cs.length / 2;
-    const zBot = cs.z + cs.length / 2;
+    const zTop = cs.z - cs.length / 2 + 4.2;
+    const zBot = cs.z + cs.length / 2 - 4.2;
     const hwz = curveZ(cs.x);
     nodes.push({ id: `cs-n@${cs.x}`, kind: 'cross-end', x: cs.x, z: zTop });
     nodes.push({ id: `cs-s@${cs.x}`, kind: 'cross-end', x: cs.x, z: zBot });
 
     // North leg <-> Highway intersection
-    addSeg(`cs-n-in-${cs.x}`, 'cross-lane', `cs-n@${cs.x}`, `hw@${cs.x}`, [{ x: cs.x - 1.75, z: zTop }, { x: cs.x - 1.75, z: hwz - rTurn }], 8.5);
-    addSeg(`cs-n-out-${cs.x}`, 'cross-lane', `hw@${cs.x}`, `cs-n@${cs.x}`, [{ x: cs.x + 1.75, z: hwz - rTurn }, { x: cs.x + 1.75, z: zTop }], 8.5);
+    const nIn = addSeg(`cs-n-in-${cs.x}`, 'cross-lane', `cs-n@${cs.x}`, `hw@${cs.x}`, [{ x: cs.x - 1.75, z: zTop }, { x: cs.x - 1.75, z: hwz - rTurn }], 8.5);
+    const nOut = addSeg(`cs-n-out-${cs.x}`, 'cross-lane', `hw@${cs.x}`, `cs-n@${cs.x}`, [{ x: cs.x + 1.75, z: hwz - rTurn }, { x: cs.x + 1.75, z: zTop }], 8.5);
     // Highway intersection <-> South leg
-    addSeg(`cs-s-out-${cs.x}`, 'cross-lane', `hw@${cs.x}`, `cs-s@${cs.x}`, [{ x: cs.x - 1.75, z: hwz + rTurn }, { x: cs.x - 1.75, z: zBot }], 8.5);
-    addSeg(`cs-s-in-${cs.x}`, 'cross-lane', `cs-s@${cs.x}`, `hw@${cs.x}`, [{ x: cs.x + 1.75, z: zBot }, { x: cs.x + 1.75, z: hwz + rTurn }], 8.5);
+    const sOut = addSeg(`cs-s-out-${cs.x}`, 'cross-lane', `hw@${cs.x}`, `cs-s@${cs.x}`, [{ x: cs.x - 1.75, z: hwz + rTurn }, { x: cs.x - 1.75, z: zBot }], 8.5);
+    const sIn = addSeg(`cs-s-in-${cs.x}`, 'cross-lane', `cs-s@${cs.x}`, `hw@${cs.x}`, [{ x: cs.x + 1.75, z: zBot }, { x: cs.x + 1.75, z: hwz + rTurn }], 8.5);
+
+    // Smooth curved U-turn loop-backs at both dead-end cross-street tips (keeps cars inside asphalt)
+    const nTurn = addSeg(
+      `uturn-n-${cs.x}`,
+      'turn-uturn',
+      `cs-n@${cs.x}`,
+      `cs-n@${cs.x}`,
+      sampleQuadBezier({ x: cs.x + 1.75, z: zTop }, { x: cs.x, z: zTop - 3.6 }, { x: cs.x - 1.75, z: zTop }, 6),
+      5.2
+    );
+    nOut.next.push(nTurn.id);
+    nTurn.next.push(nIn.id);
+    turns.push(nTurn.id);
+
+    const sTurn = addSeg(
+      `uturn-s-${cs.x}`,
+      'turn-uturn',
+      `cs-s@${cs.x}`,
+      `cs-s@${cs.x}`,
+      sampleQuadBezier({ x: cs.x - 1.75, z: zBot }, { x: cs.x, z: zBot + 3.6 }, { x: cs.x + 1.75, z: zBot }, 6),
+      5.2
+    );
+    sOut.next.push(sTurn.id);
+    sTurn.next.push(sIn.id);
+    turns.push(sTurn.id);
   });
 
   // Coastal / loop road two-way lane splines

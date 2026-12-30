@@ -744,19 +744,24 @@ function pickWeighted(pool) {
   return pool[0].t;
 }
 
+export function pickModelColor(type, cfg = KEY_LENTO.spawns) {
+  const pal = (cfg.modelColors && cfg.modelColors[type]) || cfg.parkingColors || [];
+  return pal.length ? pal[(Math.random() * pal.length) | 0] : undefined;
+}
+
 export function spawn(cfg = KEY_LENTO.spawns) {
   cfg.vehicles.forEach(s => veh(s.type, s.x, s.z, s.h, s.color));
   const pools = cfg.parkingPools || {};
-  const cols = cfg.parkingColors || [];
-  const fixedCol = new Set(['police', 'taxi', 'ambulance', 'firetruck', 'swat', 'schoolbus', 'garbage', 'frosty', 'yacht', 'heli']);
   (cfg.parkingSpots || []).forEach(spot => {
     if (Math.random() > (spot.chance ?? 0.65)) return;
     const pool = pools[spot.pool];
     if (!pool || !pool.length) return;
     const type = pickWeighted(pool);
-    const col = (!fixedCol.has(type) && cols.length) ? cols[(Math.random() * cols.length) | 0] : undefined;
+    const col = pickModelColor(type, cfg);
     const jitterH = spot.h + (Math.random() - 0.5) * 0.08;
-    veh(type, spot.x, spot.z, jitterH, col);
+    const v = veh(type, spot.x, spot.z, jitterH, col);
+    v.parked = true;
+    v.spotPool = spot.pool;
   });
   Traffic.populate(cfg.traffic);
 }

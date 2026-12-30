@@ -8,7 +8,9 @@ import { P } from '../player/player.js';
 import { toast } from '../ui/ui.js';
 import { drivable, queryCols, water } from '../world/geometry.js';
 import { getNightMats } from '../world/nightLights.js';
+import { Game } from '../game/game.js';
 import { Dust } from './dust.js';
+import { Traffic } from './traffic.js';
 
 // Stage 16: Dedicated shared charred wreck materials (never mutate globally cached TM.m() materials).
 let WRECK_BODY_MAT = null;
@@ -36,6 +38,8 @@ function applyWreck(v) {
   v.hp = 0;
   v.dmgStage = 3;
   v.ai = 0;
+  v.occupied = false;
+  if (v.driverMesh) v.driverMesh.visible = false;
   v.lightState = 'off';
   const wm = getWreckMats();
   const skip = new Set(v.brakeMeshes || []);
@@ -66,13 +70,19 @@ export const Veh = {
     return b;
   },
   enter(v) {
+    const stolen = Boolean(v.occupied && !v.wrecked);
+    if (stolen) {
+      Traffic.evictDriver(v);
+      Game.triggerCrime('CAR THEFT', v.x, v.z);
+    }
     P.veh = v;
     v.drv = true;
+    v.ai = 0;
     P.g.visible = false;
     Controls.set('drive');
     Aud.init();
     if (Aud.c && Aud.c.resume) Aud.c.resume();
-    toast(v.wrecked ? v.name + ' (WRECKED)' : v.name);
+    if (!stolen) toast(v.wrecked ? v.name + ' (WRECKED)' : v.name);
   },
   exit() {
     const v = P.veh;
@@ -141,13 +151,15 @@ export const Veh = {
         }
       }
 
-      let dr = d ? (th && !v.wrecked ? 0.12 : 0.6) : 2.5;
+      let dr = d ? (th && !v.wrecked ? 0.12 : 0.6) : (v.ai ? 0 : 2.5);
       const brk = !!(k.Space || Pad.brk);
       if (d && brk) dr = 1.5;
       if (v.wrecked) dr = Math.max(dr, 2.2);
-      vf *= Math.exp(-dr * dt * (v.boat ? 2 : 1));
-      v.vx = fx * vf + lx * vl;
-      v.vz = fz * vf + lz * vl;
+      if (!v.ai || d || v.wrecked) {
+        vf *= Math.exp(-dr * dt * (v.boat ? 2 : 1));
+        v.vx = fx * vf + lx * vl;
+        v.vz = fz * vf + lz * vl;
+      }
 
       if (d && !v.wrecked && v.tailMeshes && v.tailMeshes.length) {
         const nextState = th < 0 && vf < -0.3 ? 'rev' : (brk || (th < 0 && vf > 0.2)) ? 'brake' : 'idle';
@@ -163,14 +175,17 @@ export const Veh = {
         v.h += -st * s.st * dt * Math.min(1, Math.abs(vf) / 6) / (1 + Math.abs(vf) / 40) * (vf < 0 ? -1 : 1);
       }
 
-      fx = Math.sin(v.h); fz = Math.cos(v.h);
-      const mx = Math.cos(v.h), mz = -Math.sin(v.h), f2 = v.vx * fx + v.vz * fz;
-      let l2 = v.vx * mx + v.vz * mz;
-      l2 *= Math.exp(-s.gr * (d && brk ? 0.25 : 1) * dt);
-      v.vx = fx * f2 + mx * l2;
-      v.vz = fz * f2 + mz * l2;
-
-      if (d) Dust.emitVehicle(v, th, brk, f2, l2, fx, fz, mx, mz);
+      let f2 = vf;
+      if (!v.ai || d || v.wrecked) {
+        fx = Math.sin(v.h); fz = Math.cos(v.h);
+        const mx = Math.cos(v.h), mz = -Math.sin(v.h);
+        f2 = v.vx * fx + v.vz * fz;
+        let l2 = v.vx * mx + v.vz * mz;
+        l2 *= Math.exp(-s.gr * (d && brk ? 0.25 : 1) * dt);
+        v.vx = fx * f2 + mx * l2;
+        v.vz = fz * f2 + mz * l2;
+        if (d) Dust.emitVehicle(v, th, brk, f2, l2, fx, fz, mx, mz);
+      }
       this.move(v, dt);
 
       if (d && !v.wrecked && v.hp > 0 && th && Math.abs(f2) < 0.4) {

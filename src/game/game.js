@@ -5,7 +5,7 @@ import { setQ } from '../engine/renderer.js';
 import { Controls } from '../input/controls.js';
 import { clearInput } from '../input/input.js';
 import { P } from '../player/player.js';
-import { ov } from '../ui/ui.js';
+import { ov, toast } from '../ui/ui.js';
 import { Veh } from '../vehicles/vehicles.js';
 
 export const Game = {
@@ -13,6 +13,13 @@ export const Game = {
   playing: false,
   ocean: null,
   wanted: 0,
+  lastCrime: null,
+  triggerCrime(label = 'CRIME', x = P.x, z = P.z) {
+    this.wanted = Math.min(6, Math.max(1, this.wanted + 1));
+    this.lastCrime = { label, x, z, t: performance.now() / 1000 };
+    this.hud();
+    toast(`${label}! (+1★)`);
+  },
   start(cont) {
     if (!cont) Save.reset();
     P.x = Save.d.x; P.z = Save.d.z;
@@ -57,10 +64,11 @@ export const Game = {
       sb.style.display = 'none';
       p.style.display = on ? 'block' : 'none';
       if (v) {
-        u.textContent = v.boat ? 'BOARD' : 'ENTER';
-        u.style.background = v.boat ? '#3a86ff' : '#2fb5a8';
-        u.style.color = v.boat ? '#ffffff' : '#1b1024';
-        const t = 'E / ' + (v.boat ? 'BOARD ' : 'ENTER ') + v.name;
+        const act = v.boat ? 'BOARD' : (v.occupied && !v.wrecked) ? 'HIJACK' : 'ENTER';
+        u.textContent = act;
+        u.style.background = v.boat ? '#3a86ff' : act === 'HIJACK' ? '#e4572e' : '#2fb5a8';
+        u.style.color = (v.boat || act === 'HIJACK') ? '#ffffff' : '#1b1024';
+        const t = 'E / ' + act + ' ' + v.name;
         if (p.textContent !== t) p.textContent = t;
       }
     }
