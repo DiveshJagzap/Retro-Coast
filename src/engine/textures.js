@@ -58,19 +58,19 @@ function drawPattern(g, S, base, t) {
       g.fillRect(i + 2, 2, 2, 28);
     }
   } else if (t === 'g') {
-    // Clean tufted grass (subtle organic variation, zero harsh checkerboard or random noise)
-    g.fillStyle = '#5da139';
+    // Warm, toned-down coastal grass (lets vibrant vehicles and flowering trees pop)
+    g.fillStyle = '#688c49';
     for (let y = 0; y < S; y += 64) {
       g.fillRect(0, y, S, 32);
     }
-    // Crisp pixel grass tufts
+    // Subtle deterministic pixel grass tufts
     for (let i = 0; i < 16; i++) {
       const tx = ((hash2(i, 1, 13) * (S - 8)) | 0) + 2;
       const ty = ((hash2(i, 5, 13) * (S - 8)) | 0) + 2;
-      g.fillStyle = '#336c24';
+      g.fillStyle = '#4c6d33';
       g.fillRect(tx, ty + 2, 2, 4);
       g.fillRect(tx + 4, ty + 3, 2, 3);
-      g.fillStyle = '#84cc4f';
+      g.fillStyle = '#89ab60';
       g.fillRect(tx + 2, ty, 2, 5);
     }
   } else if (t === 's') {

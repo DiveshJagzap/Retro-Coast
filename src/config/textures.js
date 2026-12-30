@@ -4,7 +4,7 @@ export const TD = {
   plain:    ['#ffffff', 0, 'n'],
   asphalt:  ['#565366', 0, 'a'],
   concrete: ['#cfc3a8', 0, 'c'],
-  grass:    ['#60a63b', 0, 'g'],
+  grass:    ['#6e944e', 0, 'g'],
   sand:     ['#e6c87e', 0, 's'],
   brick:    ['#b5563e', 0, 'b'],
   brickp:   ['#763d96', 0, 'b'],

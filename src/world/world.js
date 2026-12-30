@@ -5,9 +5,11 @@ import { scene } from '../engine/renderer.js';
 import { TM } from '../engine/textures.js';
 import { Game } from '../game/game.js';
 import { spawn } from '../vehicles/models.js';
+import { Veh } from '../vehicles/vehicles.js';
 import { COL, addCol, land, outline, queryNogo, rebuildSpatialChunks, walk } from './geometry.js';
 import { box, inst, plane, rep, spans } from './helpers.js';
 import { Occlusion } from './occlusion.js';
+import { buildBoardwalk } from './props.js';
 import { buildBush, buildHedge, buildTree, COAST_TREES, getGrassTuftGeo, PARK_TREES, STREET_TREES, SWAMP_TREES } from './trees.js';
 import { clearNightRefs } from './nightLights.js';
 import {
@@ -81,6 +83,25 @@ function addCurvedMedian(x0, x1, width, h, curveZ, step = 10) {
   }
 }
 
+// Low raised concrete curb lip following the curved highway or median edge (castShadow = false for FPS).
+function addCurvedCurb(x0, x1, width, h, curveZ, step = 10, mat) {
+  const n = Math.max(1, Math.ceil((x1 - x0) / step));
+  for (let i = 0; i < n; i++) {
+    const a = x0 + (x1 - x0) * (i / n);
+    const b = x0 + (x1 - x0) * ((i + 1) / n);
+    const za = curveZ(a), zb = curveZ(b);
+    const dx = b - a, dz = zb - za;
+    const segLen = Math.hypot(dx, dz) + 0.14;
+    const g = new THREE.BoxGeometry(segLen, h, width);
+    const m = new THREE.Mesh(g, mat);
+    m.position.set((a + b) / 2, h / 2, (za + zb) / 2);
+    m.rotation.y = -Math.atan2(dz, dx);
+    m.receiveShadow = true;
+    m.castShadow = false;
+    scene.add(m);
+  }
+}
+
 export function buildWorld(area = KEY_LENTO) {
   const { island, roads, crossStreetsX } = area;
   Occlusion.clear();
@@ -124,13 +145,17 @@ export function buildWorld(area = KEY_LENTO) {
 
   const lineMat = TM.m('plain', 0xe8b923, 1);
   const walkMat = TM.m('concrete', 0xffffff, 1);
+  const curbMat = TM.m('concrete', 0xdcd3c1, 1);
   spans(xMin, xMax, hw.intersectionGap).forEach(s => {
     const a = s[0], b = s[1];
     if (b - a < 1) return;
     addCurvedMedian(a, b, hw.medianWidth, 0.25, curveZ, 10);
     [-1, 1].forEach(k => {
       addCurvedStrip(a, b, 0.16, 0.1, lineMat, x => curveZ(x) + k * hw.medianLineZ, step, 8);
-      addCurvedStrip(a, b, hw.sidewalkWidth, 0.09, walkMat, x => curveZ(x) + k * hw.sidewalkZ, step, 8);
+      addCurvedStrip(a, b, hw.sidewalkWidth, 0.11, walkMat, x => curveZ(x) + k * hw.sidewalkZ, step, 8);
+      // Raised curbs framing the highway road-facing sidewalk & median edges
+      addCurvedCurb(a, b, 0.28, 0.16, x => curveZ(x) + k * (hw.sidewalkZ - hw.sidewalkWidth * 0.5 - 0.10), 10, curbMat);
+      addCurvedCurb(a, b, 0.22, 0.18, x => curveZ(x) + k * (hw.medianWidth * 0.5 + 0.08), 10, curbMat);
     });
   });
 
@@ -155,10 +180,33 @@ export function buildWorld(area = KEY_LENTO) {
   });
   inst(new THREE.PlaneGeometry(1.85, 0.56).rotateX(-PI / 2), 0xe6decb, xwalk, 0);
 
-  // Cross streets + coastal/loop roads
+  // Cross streets + raised curb strips + coastal/loop roads
   roads.crossStreets.forEach(cs => {
     plane(cs.width, cs.length, 'asphalt', 0xffffff, cs.x, 0.08, cs.z);
     plane(0.15, cs.length - 2, 'plain', 0xe8b923, cs.x, 0.1, cs.z);
+    // Low raised curb edges cleanly clipped to block spans (skip highway & coastal road intersections)
+    const hz = curveZ(cs.x);
+    const zMin = cs.z - cs.length / 2, zMax = cs.z + cs.length / 2;
+    const cuts = [[hz - 11.4, hz + 11.4]];
+    roads.coastalRoads.forEach(cr => {
+      if (cs.x > cr.x - cr.length / 2 - 2 && cs.x < cr.x + cr.length / 2 + 2) {
+        cuts.push([cr.z - cr.width / 2 - 0.5, cr.z + cr.width / 2 + 0.5]);
+      }
+    });
+    cuts.sort((a, b) => a[0] - b[0]);
+    let cur = zMin;
+    const segs = [];
+    for (const [c0, c1] of cuts) {
+      if (c0 - cur > 4) segs.push([cur, Math.min(c0, zMax)]);
+      cur = Math.max(cur, c1);
+    }
+    if (zMax - cur > 4) segs.push([cur, zMax]);
+    [-1, 1].forEach(k => {
+      const cx = cs.x + k * (cs.width / 2 + 0.16);
+      segs.forEach(([s0, s1]) => {
+        if (s1 - s0 > 4) box(0.28, 0.14, s1 - s0, 0xdcd3c1, cx, 0, (s0 + s1) / 2, { t: 'concrete', e: 0, s: 0 });
+      });
+    });
   });
   roads.coastalRoads.forEach(cr => {
     plane(cr.length, cr.width, 'asphalt', 0xffffff, cr.x, 0.07, cr.z);
@@ -204,6 +252,8 @@ export function buildWorld(area = KEY_LENTO) {
   fishHouse(area.landmarks.fishHouse);
   marina(area.landmarks.marina);
   seaplane(area.landmarks.seaplanePier);
+  // Revamp D: Wooden Beach Boardwalk along south beach (registers NOGO before plants!)
+  buildBoardwalk({ x: -16, z: 84, length: 216, width: 5.2, deckY: 0.42 });
   spawn(area.spawns);
 
   // Build 128 m spatial chunk index before placing trees (so placement uses fast chunk lookups).
@@ -237,6 +287,17 @@ export function plants(area = KEY_LENTO, crossStreetsX = area.crossStreetsX) {
     for (let i = 0; i < COL.length; i++) {
       const c = COL[i];
       if (x > c.x0 - p && x < c.x1 + p && z > c.z0 - p && z < c.z1 + p) return false;
+    }
+    // Never place trees/bushes/tufts overlapping spawned vehicles or parking spots (fixes intermittent beach palm overlap!).
+    for (let i = 0; i < Veh.list.length; i++) {
+      const v = Veh.list[i];
+      const vr = Math.max(v.s.L, v.s.W) * 0.5 + p + 1.2;
+      if (Math.abs(x - v.x) < vr && Math.abs(z - v.z) < vr) return false;
+    }
+    const spots = area.spawns && area.spawns.parkingSpots ? area.spawns.parkingSpots : [];
+    for (let i = 0; i < spots.length; i++) {
+      const sp = spots[i];
+      if (Math.hypot(x - sp.x, z - sp.z) < p + 4.0) return false;
     }
     return true;
   };
@@ -306,6 +367,6 @@ export function plants(area = KEY_LENTO, crossStreetsX = area.crossStreetsX) {
     }
   }
   if (tufts.length) {
-    inst(getGrassTuftGeo(), 0x459e32, tufts, 0);
+    inst(getGrassTuftGeo(), 0x587c3c, tufts, 0);
   }
 }

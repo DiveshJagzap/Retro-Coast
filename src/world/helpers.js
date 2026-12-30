@@ -4,6 +4,7 @@ import { PI } from '../core/util.js';
 import { scene } from '../engine/renderer.js';
 import { TM } from '../engine/textures.js';
 import { COL, NOGO } from './geometry.js';
+import { addHull } from './outline.js';
 
 export const EM = new THREE.LineBasicMaterial({ color: 0x1b1024 });
 export const UB = new THREE.BoxGeometry(1, 1, 1);
@@ -25,7 +26,9 @@ export function box(w, h, d, col, x, y, z, o) {
   m.castShadow = o.s !== 0;
   m.receiveShadow = o.r !== 0;
   (o.p || scene).add(m);
-  if (o.e !== 0) {
+  if (o.hull) {
+    addHull(m, 0, typeof o.hull === 'number' ? o.hull : 0.045);
+  } else if (o.e !== 0) {
     m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), EM));
   }
   if (o.c) COL.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 });
@@ -81,35 +84,97 @@ export function sign(txt, fg, bg, w, h, x, y, z, ry) {
   return m;
 }
 
-// Framed window with crisp #1b1024 outline, glass sheen & mullion crossbars.
-export function wins(n, gap, w, h, x, y, z, col) {
+// Shared fast helper to place an unoutlined, non-shadow-casting scaled unit box inside a parent group.
+function trimBox(p, w, h, d, mat, x, y, z) {
+  const m = new THREE.Mesh(UB, mat);
+  m.scale.set(w, h, d);
+  m.position.set(x, y, z);
+  m.castShadow = false;
+  m.receiveShadow = false;
+  p.add(m);
+  return m;
+}
+
+// Recessed 3D framed window with deep outer jambs, lintel, projecting sill, mullions, glass sheen & optional shutters.
+export function wins(n, gap, w, h, x, y, z, col, opts = {}) {
+  const frameMat = TM.m('plain', 0x1b1024);
+  const trimMat = TM.m('concrete', opts.trim || 0xdcd2be);
+  const glassMat = TM.m('plain', col || 0x3b87a6);
+  const sheenMat = TM.m('plain', 0xa6e5f2);
+  const shutterMat = opts.shutterColor ? TM.m('plain', opts.shutterColor) : null;
+  const ry = opts.ry || 0;
+  const depth = 0.16;
+
   for (let i = 0; i < n; i++) {
-    const wx = x + (i - (n - 1) / 2) * gap;
-    const frame = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.18, h + 0.18), TM.m('plain', 0x1b1024));
-    frame.position.set(wx, y, z);
-    scene.add(frame);
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), TM.m('plain', col || 0x4ba8bd));
-    pane.position.set(wx, y, z + 0.02);
-    scene.add(pane);
-    const hl = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.25, h * 0.8), TM.m('plain', 0xa6e5f2));
-    hl.position.set(wx - w * 0.28, y, z + 0.03);
-    scene.add(hl);
-    const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.16, 0.24), TM.m('concrete', 0xd6cab0));
-    sill.position.set(wx, y - h / 2 - 0.06, z + 0.08);
-    scene.add(sill);
+    const off = (i - (n - 1) / 2) * gap;
+    const wg = new THREE.Group();
+    if (ry) {
+      wg.position.set(x + Math.cos(ry) * off, y, z - Math.sin(ry) * off);
+      wg.rotation.y = ry;
+    } else {
+      wg.position.set(x + off, y, z);
+    }
+    scene.add(wg);
+
+    // Deep dark recessed back panel + slightly recessed tinted glass
+    trimBox(wg, w + 0.08, h + 0.08, 0.04, frameMat, 0, 0, -0.02);
+    trimBox(wg, w - 0.04, h - 0.04, 0.03, glassMat, 0, 0, 0.01);
+    trimBox(wg, w * 0.22, h * 0.78, 0.02, sheenMat, -w * 0.26, 0.02, 0.025);
+
+    // Thin center mullions (tucked inside frame depth)
+    trimBox(wg, 0.07, h, 0.05, trimMat, 0, 0, 0.04);
+    trimBox(wg, w, 0.07, 0.05, trimMat, 0, 0.05, 0.04);
+
+    // Projecting 3D outer reveal jambs + top lintel + sill (creates real recessed shadow pocket!)
+    const jw = 0.12;
+    trimBox(wg, jw, h + 0.22, depth, trimMat, -w / 2 - jw * 0.45, 0, depth * 0.42);
+    trimBox(wg, jw, h + 0.22, depth, trimMat, w / 2 + jw * 0.45, 0, depth * 0.42);
+    trimBox(wg, w + jw * 2.2, 0.15, depth + 0.06, trimMat, 0, h / 2 + 0.07, depth * 0.48);
+    trimBox(wg, w + jw * 2.5, 0.16, depth + 0.12, trimMat, 0, -h / 2 - 0.07, depth * 0.62);
+
+    // Optional louvered shutters for residential homes
+    if (shutterMat) {
+      const sw = Math.min(0.38, w * 0.28);
+      trimBox(wg, sw, h + 0.06, 0.07, shutterMat, -w / 2 - jw - sw * 0.52, 0, 0.05);
+      trimBox(wg, sw, h + 0.06, 0.07, shutterMat, w / 2 + jw + sw * 0.52, 0, 0.05);
+    }
   }
 }
 
-export function door(x, y, z, col) {
-  const frame = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 2.36), TM.m('plain', 0x1b1024));
-  frame.position.set(x, y || 1.15, z);
-  scene.add(frame);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.18), TM.m('plain', col || 0x6e4226));
-  m.position.set(x, y || 1.12, z + 0.02);
-  scene.add(m);
-  const knob = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.14), TM.m('plain', 0xf9c74f));
-  knob.position.set(x + 0.38, y || 1.05, z + 0.04);
-  scene.add(knob);
+// Recessed 3D doorway with projecting frame jambs, lintel, inset panel, knob & entry step.
+export function door(x, y, z, col, opts = {}) {
+  const frameMat = TM.m('plain', 0x1b1024);
+  const trimMat = TM.m('concrete', opts.trim || 0xdcd2be);
+  const panelMat = TM.m('plain', col || 0x6e4226);
+  const knobMat = TM.m('plain', 0xf9c74f);
+  const glassMat = TM.m('plain', 0x4ba8bd);
+  const dy = y || 1.15;
+  const dw = opts.w || 1.24;
+  const dh = opts.h || 2.18;
+
+  const dg = new THREE.Group();
+  dg.position.set(x, dy, z);
+  if (opts.ry) dg.rotation.y = opts.ry;
+  scene.add(dg);
+
+  // Recessed interior dark frame + inset wooden/painted door slab
+  trimBox(dg, dw + 0.1, dh + 0.08, 0.05, frameMat, 0, 0, -0.02);
+  trimBox(dg, dw, dh, 0.06, panelMat, 0, -0.02, 0.01);
+  // Subtle upper window pane or raised panel + brass handle
+  if (opts.glassTop) {
+    trimBox(dg, dw * 0.62, dh * 0.28, 0.03, glassMat, 0, dh * 0.24, 0.045);
+  } else {
+    trimBox(dg, dw * 0.64, dh * 0.34, 0.03, frameMat, 0, dh * 0.20, 0.04);
+    trimBox(dg, dw * 0.58, dh * 0.30, 0.035, panelMat, 0, dh * 0.20, 0.045);
+  }
+  trimBox(dg, 0.12, 0.16, 0.09, knobMat, dw * 0.32, -0.06, 0.07);
+
+  // Projecting 3D jambs + top lintel + base step
+  const jw = 0.14, depth = 0.22;
+  trimBox(dg, jw, dh + 0.18, depth, trimMat, -dw / 2 - jw * 0.45, 0.02, depth * 0.45);
+  trimBox(dg, jw, dh + 0.18, depth, trimMat, dw / 2 + jw * 0.45, 0.02, depth * 0.45);
+  trimBox(dg, dw + jw * 2.3, 0.18, depth + 0.08, trimMat, 0, dh / 2 + 0.08, depth * 0.55);
+  trimBox(dg, dw + 0.55, 0.16, 0.56, trimMat, 0, -dh / 2 + 0.02, 0.26);
 }
 
 export const HG = new THREE.ConeGeometry(1, 1, 4);
