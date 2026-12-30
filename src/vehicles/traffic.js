@@ -29,7 +29,7 @@ export const Traffic = {
     const T = Veh.list.concat(P);
     for (const v of Veh.list) {
       if (!v.ai) continue;
-      if (v.drv) { v.ai = 0; continue; }
+      if (v.drv || v.wrecked) { v.ai = 0; continue; }
       const curveZ = v.curveZ || KEY_LENTO.highwayZ || (() => 0);
       let b = 0;
       for (const o of T) {

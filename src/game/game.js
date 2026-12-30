@@ -47,12 +47,12 @@ export const Game = {
       p.style.display = 'none';
       sb.style.display = 'block';
       const kmh = Math.round(Math.hypot(P.vx, P.vz) * 3.6);
-      const hp = Math.max(0, Math.round(P.veh.hp));
+      const hpPct = Math.max(0, Math.min(100, Math.round((P.veh.hp / (P.veh.maxHp || 100)) * 100)));
       $('spd-val').textContent = String(kmh);
-      $('spd-name').textContent = P.veh.hp <= 0 ? 'WRECKED' : P.veh.name;
+      $('spd-name').textContent = (P.veh.wrecked || P.veh.hp <= 0) ? 'WRECKED' : P.veh.name;
       const bar = $('vhp-b');
-      bar.style.width = hp + '%';
-      bar.style.background = hp > 55 ? '#8be04e' : hp > 25 ? '#f9c74f' : '#e4572e';
+      bar.style.width = hpPct + '%';
+      bar.style.background = hpPct > 55 ? '#8be04e' : hpPct > 25 ? '#f9c74f' : '#e4572e';
     } else {
       sb.style.display = 'none';
       p.style.display = on ? 'block' : 'none';

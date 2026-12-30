@@ -387,8 +387,16 @@ export function veh(t, x, z, h, col) {
     }
   }
 
+  const maxHp = s.style === 'firetruck' || s.style === 'swat' ? 220
+    : s.style === 'dumptruck' || s.style === 'schoolbus' || s.style === 'garbage' || s.style === 'flatbed' || s.style === 'monstercar' ? 180
+    : s.style === 'ambulance' || s.style === 'towtruck' || s.style === 'suv' || s.style === 'van' || s.style === 'pickup' || s.style === 'limo' || s.style === 'yacht' ? 140
+    : s.bike || s.style === 'buggy' || s.style === 'jetski' || s.style === 'inflatable' || s.style === 'golfcart' ? 70
+    : 100;
+
   const v = {
-    g, x, z, h, vx: 0, vz: 0, s, hp: 100, r: s.L / 2, drv: false, stuck: 0, boat: !!b, name: s.n, sx: x, sz: z,
+    g, x, z, h, vx: 0, vz: 0, s, hp: maxHp, maxHp, dmgCd: 0, smokeCd: 0, dmgStage: 0, wrecked: false,
+    wreckTilt: (Math.random() < 0.5 ? -1 : 1) * (b ? 0.14 : 0.055),
+    r: s.L / 2, drv: false, stuck: 0, boat: !!b, name: s.n, sx: x, sz: z,
     tailMeshes: g.userData.tailMeshes || [],
     brakeMeshes: g.userData.brakeMeshes || [],
     lightState: 'idle'
