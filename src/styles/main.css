@@ -107,7 +107,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
-#hud button,#joy,#dpad,#steer,#aimpad,#hint{pointer-events:auto}
+#hud button,#joy,#dpad,#steer,#aimpad,#hint,#wdeck{pointer-events:auto}
 
 #tl{
   position:absolute;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));
@@ -153,6 +153,73 @@ button:disabled{opacity:.45;cursor:not-allowed}
 }
 #tr-btns{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 #hud button{font-size:calc(12px*var(--ui));padding:calc(5px*var(--ui)) calc(7px*var(--ui))}
+
+/* Retro Playing-Card Weapon Dock & Deck Fan (Stage 23) */
+#wcard-wrap{
+  display:flex;align-items:center;gap:4px;margin-top:2px;
+  transition:opacity .14s ease,transform .14s ease;
+}
+#wcard-wrap.holstered{opacity:.55}
+.warr{
+  min-width:calc(26px*var(--ui));height:calc(44px*var(--ui));padding:0 4px!important;
+  font-size:calc(11px*var(--ui))!important;background:var(--cr);
+}
+.pcard-mini{
+  width:calc(58px*var(--ui));min-height:calc(74px*var(--ui));padding:3px 4px!important;
+  display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;
+  background:#fffaf0;border:3px solid var(--dk);box-shadow:3px 3px 0 var(--dk);
+  line-height:1;text-align:left;
+}
+.pcard-mini.open{background:#fff3c4;box-shadow:0 0 0 2px var(--yel),3px 3px 0 var(--dk)}
+.pcard-mini .pc-top{display:flex;justify-content:space-between;font-size:calc(10px*var(--ui));font-weight:700}
+.pcard-mini .pc-art{height:calc(26px*var(--ui));display:flex;align-items:center;justify-content:center}
+.pcard-mini .pc-art svg{width:calc(36px*var(--ui));height:calc(26px*var(--ui));display:block}
+.pcard-mini .pc-foot{
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+  border-top:2px solid var(--dk);padding-top:2px;font-variant-numeric:tabular-nums;
+}
+.pcard-mini .pc-foot b{font-size:calc(9px*var(--ui));letter-spacing:.3px;white-space:nowrap}
+.pcard-mini .pc-foot span{font-size:calc(9px*var(--ui));color:#4a3d55}
+
+.tone-red .pc-top{color:#d62828}
+.tone-dark .pc-top{color:#1b1024}
+.tone-gold .pc-top{color:#b03a1e}
+
+#wdeck{
+  position:absolute;left:50%;bottom:max(78px,calc(12vh + env(safe-area-inset-bottom)));
+  transform:translateX(-50%) translateY(14px);
+  display:none;align-items:flex-end;gap:calc(7px*var(--ui));
+  padding:8px 10px;background:rgba(27,16,36,.84);border:3px solid var(--dk);
+  box-shadow:5px 5px 0 var(--dk);z-index:16;opacity:0;pointer-events:none;
+  transition:transform .16s cubic-bezier(0.16,1,0.3,1),opacity .14s ease;
+}
+#wdeck.open{
+  display:flex;opacity:1;pointer-events:auto;
+  transform:translateX(-50%) translateY(0);
+}
+.pcard{
+  width:calc(74px*var(--ui));height:calc(104px*var(--ui));padding:5px!important;
+  display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;
+  background:#f4efe6;border:3px solid var(--dk);box-shadow:3px 3px 0 var(--dk);
+  text-align:left;transition:transform .14s cubic-bezier(0.16,1,0.3,1),background .12s linear;
+}
+.pcard:hover{transform:translateY(-6px);background:#fffaf0}
+.pcard.on{
+  background:#fff4cc;transform:translateY(-10px);
+  box-shadow:0 0 0 2px var(--yel),4px 4px 0 var(--dk);
+}
+.pcard .pc-top{display:flex;justify-content:space-between;align-items:center;font-size:calc(12px*var(--ui));line-height:1}
+.pcard .pc-art{flex:1;display:flex;align-items:center;justify-content:center}
+.pcard .pc-art svg{width:calc(48px*var(--ui));height:calc(36px*var(--ui));display:block}
+.pcard .pc-foot{
+  border-top:2px solid var(--dk);padding-top:3px;text-align:center;
+  display:flex;flex-direction:column;gap:1px;font-variant-numeric:tabular-nums;
+}
+.pcard .pc-foot b{font-size:calc(10px*var(--ui));letter-spacing:.4px;white-space:nowrap}
+.pcard .pc-foot .pc-ammo{font-size:calc(9px*var(--ui));color:#4a3d55;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){
+  .pcard,#wdeck,#wcard-wrap{transition:none}
+}
 
 /* Top-center prompt & speedometer */
 #pr{

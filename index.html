@@ -44,7 +44,14 @@
       <button id="fs" title="Toggle Fullscreen">FULL</button>
       <button id="mn" title="Pause Menu">MENU</button>
     </div>
+    <div id="wcard-wrap">
+      <button id="wcard-prev" class="warr" title="Previous Weapon ([)" aria-label="Previous Weapon">◀</button>
+      <button id="wcard-btn" class="pcard-mini tone-dark" title="Weapon Deck (Tab / 1-5)" aria-label="Open Weapon Cards"></button>
+      <button id="wcard-next" class="warr" title="Next Weapon (])" aria-label="Next Weapon">▶</button>
+    </div>
   </div>
+
+  <div id="wdeck" aria-hidden="true"></div>
 
   <!-- Top Center: Context Prompt / Speedometer -->
   <div id="pr" class="px"></div>
@@ -214,6 +221,7 @@
     <div class="htab-pane on px" data-hpane="touch">
       <div class="ctrl-row"><b>MOVE</b><span>Left Stick or D-Pad (change in Settings)</span></div>
       <div class="ctrl-row"><b>AIM</b><span>Drag right-side AIM pad (16-dir snap)</span></div>
+      <div class="ctrl-row"><b>WEAPONS</b><span>Tap top-right playing card or ◀ ▶ arrows</span></div>
       <div class="ctrl-row"><b>SPRINT</b><span>Hold RUN while walking</span></div>
       <div class="ctrl-row"><b>ENTER / EXIT</b><span>Tap USE when near a vehicle</span></div>
       <div class="ctrl-row"><b>DRIVE</b><span>GAS / REV / BRK + Stick or ◀ ▶ arrows</span></div>
@@ -223,6 +231,7 @@
     <div class="htab-pane px" data-hpane="kb">
       <div class="ctrl-row"><b>MOVE / STEER</b><span>WASD or Arrow Keys</span></div>
       <div class="ctrl-row"><b>AIM</b><span>Move mouse cursor (16-dir snap)</span></div>
+      <div class="ctrl-row"><b>WEAPONS</b><span>1–5 direct • Tab deck • [ ] cycle cards</span></div>
       <div class="ctrl-row"><b>RUN</b><span>Left / Right Shift</span></div>
       <div class="ctrl-row"><b>HANDBRAKE</b><span>Space</span></div>
       <div class="ctrl-row"><b>ENTER / EXIT</b><span>E or Enter</span></div>
@@ -232,6 +241,7 @@
     <div class="htab-pane px" data-hpane="pad">
       <div class="ctrl-row"><b>MOVE / STEER</b><span>Left Stick or D-Pad</span></div>
       <div class="ctrl-row"><b>AIM</b><span>Right Stick (16-dir snap)</span></div>
+      <div class="ctrl-row"><b>WEAPONS</b><span>LB / RB bumpers cycle playing cards</span></div>
       <div class="ctrl-row"><b>RUN</b><span>A / Cross</span></div>
       <div class="ctrl-row"><b>GAS / REVERSE</b><span>RT / LT triggers (or Up / Down)</span></div>
       <div class="ctrl-row"><b>HANDBRAKE</b><span>B / Circle</span></div>

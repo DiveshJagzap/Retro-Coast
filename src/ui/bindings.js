@@ -6,8 +6,10 @@ import { Game, fullscreen } from '../game/game.js';
 import { Controls } from '../input/controls.js';
 import { bindTouchControls } from '../input/input.js';
 import { P } from '../player/player.js';
+import { Weapons } from '../player/weapons.js';
 import { CS, openSet, ov, toast, uiSet } from './ui.js';
 import { FullMap } from './fullmap.js';
+import { WeaponHUD } from './weaponCard.js';
 
 function bindTabs(containerId, btnAttr, paneAttr) {
   const wrap = $(containerId);
@@ -29,6 +31,7 @@ function bindTabs(containerId, btnAttr, paneAttr) {
 export function bindUI() {
   bindTouchControls();
   FullMap.ensureDOM();
+  WeaponHUD.ensureDOM();
   bindTabs('set-tabs', 'data-tab', 'data-pane');
   bindTabs('hlp-tabs', 'data-htab', 'data-hpane');
 
@@ -151,7 +154,7 @@ export function bindUI() {
   $('rr-no').onclick = () => { $('rconfirm').style.display = 'none'; };
   $('rr-yes').onclick = () => {
     $('rconfirm').style.display = 'none';
-    Save.reset(); Game.wanted = 0; P.hp = P.maxHp; P.yaw = 0; Game.hud(); Game.syncSaveInfo();
+    Save.reset(); Weapons.resetDefaults(); Game.wanted = 0; P.hp = P.maxHp; P.yaw = 0; Game.hud(); WeaponHUD.render(); Game.syncSaveInfo();
     P.x = 6; P.z = -12.5;
     if (P.veh) { P.veh.drv = false; P.veh = null; P.g.visible = true; }
     P.g.position.set(P.x, 0.12, P.z);

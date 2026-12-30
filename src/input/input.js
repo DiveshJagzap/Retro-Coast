@@ -5,6 +5,8 @@ import { Game } from '../game/game.js';
 import { uiSet } from '../ui/ui.js';
 import { FullMap } from '../ui/fullmap.js';
 import { Aim } from '../player/aim.js';
+import { P } from '../player/player.js';
+import { Weapons } from '../player/weapons.js';
 import { Controls } from './controls.js';
 
 export const In = { k: {}, jx: 0, jy: 0, run: false };
@@ -26,15 +28,27 @@ export function clearInput() {
 
 addEventListener('keydown', e => {
   In.k[e.code] = 1;
-  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'Escape') {
     if (FullMap.isOpen) FullMap.close();
+    else if (Weapons.deckOpen) Weapons.setDeckOpen(false);
     else Game.pause(!Game.paused);
   } else if (e.code === 'KeyP') {
     if (!FullMap.isOpen) Game.pause(!Game.paused);
   } else if (e.code === 'KeyE' || e.code === 'Enter') {
     if (Game.playing && !Game.paused) Game.use();
+  } else if (e.code === 'Tab') {
+    if (Game.playing && !Game.paused && !FullMap.isOpen && !P.veh) Weapons.toggleDeck();
+  } else if (e.code === 'BracketLeft') {
+    if (Game.playing && !Game.paused && !FullMap.isOpen && !P.veh) Weapons.cycle(-1);
+  } else if (e.code === 'BracketRight') {
+    if (Game.playing && !Game.paused && !FullMap.isOpen && !P.veh) Weapons.cycle(1);
+  } else if (e.code >= 'Digit1' && e.code <= 'Digit5') {
+    if (Game.playing && !Game.paused && !FullMap.isOpen && !P.veh) {
+      Weapons.select(Number(e.code.slice(5)) - 1, false);
+      Weapons.setDeckOpen(false);
+    }
   } else if (e.code === 'KeyM') {
     if (Game.playing) FullMap.toggle();
   } else if (e.code === 'KeyN') {
@@ -167,7 +181,7 @@ export function bindTouchControls() {
   }
 
   // Desktop mouse / trackpad cursor aiming (auto-engages on canvas movement, ignores HUD buttons/overlays)
-  const isUiTarget = t => Boolean(t && t.closest && t.closest('#hud button, #mm, .ov, #joy, #dpad, #steer, #aimpad, #hint'));
+  const isUiTarget = t => Boolean(t && t.closest && t.closest('#hud button, #wcard-wrap, #wdeck, #mm, .ov, #joy, #dpad, #steer, #aimpad, #hint'));
   addEventListener('pointermove', e => {
     if (e.pointerType === 'touch') Controls.noteTouch(true);
     if (!Game.playing || Game.paused || FullMap.isOpen) return;

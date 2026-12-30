@@ -5,7 +5,9 @@ import { setQ } from '../engine/renderer.js';
 import { Controls } from '../input/controls.js';
 import { clearInput } from '../input/input.js';
 import { P } from '../player/player.js';
+import { Weapons } from '../player/weapons.js';
 import { ov, toast } from '../ui/ui.js';
+import { WeaponHUD } from '../ui/weaponCard.js';
 import { NPC } from '../npc/npc.js';
 import { Veh } from '../vehicles/vehicles.js';
 import { Light } from '../world/lighting.js';
@@ -60,20 +62,31 @@ export const Game = {
     $('hint').style.display = Save.d.showHints ? 'block' : 'none';
     if (P.veh) { P.veh.drv = false; P.veh = null; P.g.visible = true; }
     Wanted.reset();
+    Weapons.setDeckOpen(false);
+    if (cont) Weapons.syncFromSave();
+    else Weapons.resetDefaults();
     Controls.set('walk');
     clearInput();
     this.playing = true;
     this.paused = false;
     this.hud();
+    WeaponHUD.render();
     this.syncSaveInfo();
     setQ(Save.d.q);
   },
+  _wasInVeh: false,
   use() {
     if (!this.playing || this.paused) return;
     if (P.veh) Veh.exit();
     else { const v = Veh.near(); if (v) Veh.enter(v); }
   },
   prompt() {
+    const inVeh = Boolean(P.veh);
+    if (inVeh !== this._wasInVeh) {
+      this._wasInVeh = inVeh;
+      if (inVeh) Weapons.setDeckOpen(false);
+      WeaponHUD.render();
+    }
     const v = P.veh ? null : Veh.near();
     const u = $('use'), p = $('pr'), sb = $('spdbox');
     const on = !!(v || P.veh);
@@ -128,8 +141,7 @@ export const Game = {
   pause(p) {
     if (!this.playing) return;
     this.paused = p;
-    if (p) clearInput();
-    if (p) this.save(false);
+    if (p) { clearInput(); Weapons.setDeckOpen(false); this.save(false); }
     ov(p ? 'pause' : 'none');
   },
   save(manual = false) {
@@ -139,6 +151,7 @@ export const Game = {
     Save.d.hp = Math.max(1, Math.round(P.hp || P.maxHp));
     Save.d.tod = +Light.h.toFixed(3);
     Save.d.savedAt = Date.now();
+    Weapons.writeToSave();
     Save.store();
     this.syncSaveInfo();
     if (manual) toast('GAME SAVED ON DEVICE');
@@ -147,6 +160,7 @@ export const Game = {
     this.paused = false;
     this.playing = false;
     clearInput();
+    Weapons.setDeckOpen(false);
     if (P.veh) { P.veh.drv = false; P.veh = null; P.g.visible = true; }
     Wanted.reset();
     $('use').style.display = $('pr').style.display = $('spdbox').style.display = 'none';

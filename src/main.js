@@ -14,6 +14,7 @@ import { Wanted } from './game/wanted.js';
 import { NPC } from './npc/npc.js';
 import { P } from './player/player.js';
 import { Aim } from './player/aim.js';
+import { Weapons } from './player/weapons.js';
 import { bindUI } from './ui/bindings.js';
 import { MM } from './ui/minimap.js';
 import { autoQ } from './ui/ui.js';
@@ -51,12 +52,14 @@ async function boot(){
     }],
     ['Preparing the player',()=>{
       P.g=person({shirt:0xffffff,pants:0x2d5fa8,skin:0xe0a878,hair:0x2a1a14,line:true});
+      Weapons.attachToPlayer(P.g);
+      Weapons.syncFromSave();
       P.x=Save.d.x;
       P.z=Save.d.z;
     }],
     ['Binding controls',()=>bindUI()]
   ]);
-  window.__rc=Object.assign(Game,{debug:{P,Aim,Veh,Traffic,NPC,Wanted,COL,colChunks,roadGraph:KEY_LENTO.roadGraph,pedGraph:KEY_LENTO.pedGraph,walkable,land,Save}});
+  window.__rc=Object.assign(Game,{debug:{P,Aim,Weapons,Veh,Traffic,NPC,Wanted,COL,colChunks,roadGraph:KEY_LENTO.roadGraph,pedGraph:KEY_LENTO.pedGraph,walkable,land,Save}});
   requestAnimationFrame(frame);
 }
 boot().catch(reportFatal);

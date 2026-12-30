@@ -2,8 +2,9 @@ import { Save } from '../core/save.js';
 import { $ } from '../core/util.js';
 import { Game } from '../game/game.js';
 import { Aim } from '../player/aim.js';
+import { Weapons } from '../player/weapons.js';
 
-let prevPause = false, prevUse = false;
+let prevPause = false, prevUse = false, prevLb = false, prevRb = false;
 
 export const Pad = {
   x: 0,
@@ -43,14 +44,20 @@ export const Pad = {
     const ry = -dz(l.axes[3] || 0);
     Aim.setPadAim(rx, ry);
 
-    // Buttons: A=run, B=handbrake, X/Y=enter-exit, Start=pause
+    // Buttons: A=run, B=handbrake, X/Y=enter-exit, LB/RB=weapon card cycle, Start=pause
     this.run = b(0);
     this.brk = b(1);
     const useNow = b(2) || b(3);
+    const lbNow = b(4);
+    const rbNow = b(5);
     const pauseNow = b(9);
     if (useNow && !prevUse && Game.playing && !Game.paused) Game.use();
+    if (lbNow && !prevLb && Game.playing && !Game.paused) Weapons.cycle(-1);
+    if (rbNow && !prevRb && Game.playing && !Game.paused) Weapons.cycle(1);
     if (pauseNow && !prevPause && Game.playing) Game.pause(!Game.paused);
     prevUse = useNow;
+    prevLb = lbNow;
+    prevRb = rbNow;
     prevPause = pauseNow;
   }
 };

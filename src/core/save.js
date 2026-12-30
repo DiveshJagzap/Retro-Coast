@@ -9,6 +9,8 @@ const DEFAULTS = {
   hp: 100,
   tod: 15.27,          // in-game clock hour (0-24)
   savedAt: 0,          // epoch ms of last save on device
+  weapon: 'fists',
+  ammo: { pistol: 48, smg: 90, shotgun: 18 },
   fov: 100,
   vm: 0.8,
   vs: 0.8,
@@ -67,7 +69,9 @@ export const Save = {
         yaw: Number.isFinite(+j.yaw) ? +j.yaw : 0,
         hp: Math.max(1, Math.min(100, Math.round(Number.isFinite(+j.hp) ? +j.hp : 100))),
         tod: Number.isFinite(+j.tod) ? ((+j.tod % 24) + 24) % 24 : DEFAULTS.tod,
-        savedAt: Number.isFinite(+j.savedAt) ? +j.savedAt : Date.now()
+        savedAt: Number.isFinite(+j.savedAt) ? +j.savedAt : Date.now(),
+        weapon: typeof j.weapon === 'string' ? j.weapon : 'fists',
+        ammo: j.ammo && typeof j.ammo === 'object' ? { ...DEFAULTS.ammo, ...j.ammo } : { ...DEFAULTS.ammo }
       };
       this.store();
       return true;
@@ -98,6 +102,8 @@ export const Save = {
     this.d.hp = 100;
     this.d.tod = 15.27;
     this.d.savedAt = 0;
+    this.d.weapon = 'fists';
+    this.d.ammo = { ...DEFAULTS.ammo };
   }
 };
 
