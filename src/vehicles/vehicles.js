@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Aud } from '../audio/audio.js';
+import { CamC } from '../camera/camera.js';
 import { PI } from '../core/util.js';
 import { getToonGradientMap } from '../engine/textures.js';
 import { Controls, Pad } from '../input/controls.js';
@@ -56,8 +57,9 @@ function applyWreck(v) {
   v.brakeMeshes && v.brakeMeshes.forEach(m => { m.visible = false; });
   v.g.rotation.z = v.wreckTilt || 0.055;
   if (!v.boat) v.g.position.y = -0.06;
-  if (v.drv) toast('VEHICLE WRECKED!');
 }
+
+const BLAST_R = 12.0;
 
 export const Veh = {
   list: [],
@@ -97,29 +99,109 @@ export const Veh = {
     }
     toast(v.boat ? 'MOVE NEXT TO A DOCK TO EXIT' : 'NO ROOM TO EXIT');
   },
-  hit(v, s, silent = false) {
-    if (v.wrecked || s < 3.5 || (v.dmgCd || 0) > 0) return;
-    v.dmgCd = 0.22;
-    const dmg = Math.min(55, (s - 2.5) * 1.45);
+  // Stage 17: Ignite engine at 0 HP with ~3 s fuse (shorter staggered fuse for chain reactions).
+  ignite(v, fuseOverride = null) {
+    if (v.onFire || v.exploded || v.wrecked) return;
+    v.hp = 0;
+    v.dmgStage = 3;
+    v.onFire = true;
+    v.fireCd = 0;
+    v.fuse = fuseOverride != null ? fuseOverride : (2.8 + Math.random() * 0.6);
+    v.ai = 0;
+    if (v.occupied) Traffic.evictDriver(v);
+    if (v.drv) toast('ENGINE ON FIRE! BAIL OUT!');
+  },
+  // Stage 17: Direct/blast/weapon damage helper (ready for Stage 24 weapons).
+  damage(v, amount, opts = null) {
+    if (!v || v.exploded || v.wrecked || amount <= 0) return;
+    v.hp = Math.max(0, v.hp - amount);
     const prevStage = v.dmgStage || 0;
-    v.hp = Math.max(0, v.hp - dmg);
     const nextStage = getDmgStage(v);
     v.dmgStage = nextStage;
-    if (!silent && (v.drv || (P.veh && Math.hypot(v.x - P.x, v.z - P.z) < 12))) {
-      Aud.bump(s);
-    }
     if (nextStage === 3) {
-      applyWreck(v);
+      this.ignite(v, opts && opts.fuse != null ? opts.fuse : null);
     } else if (v.drv && prevStage < 2 && nextStage === 2) {
       toast('CRITICAL DAMAGE!');
     }
+  },
+  // Stage 17: Detonate vehicle with shockwave flash, screen shake, explosion SFX, NPC panic & chain reaction.
+  explode(v) {
+    if (!v || v.exploded) return;
+    v.onFire = false;
+    v.exploded = true;
+    v.fuse = 0;
+    applyWreck(v);
+
+    const y0 = v.boat ? 0.25 : 0.4;
+    Dust.spawnExplosion(v.x, y0, v.z, BLAST_R);
+    v.hopV = 4.6 + Math.random() * 1.4;
+
+    const pDist = Math.hypot(v.x - P.x, v.z - P.z);
+    const distScale = Math.max(0, 1 - pDist / 58);
+    if (distScale > 0.04) {
+      CamC.shake(0.32 + distScale * 0.72, 0.34 + distScale * 0.22);
+      Aud.explode(0.28 + distScale * 0.72);
+    }
+    if (v.drv) toast('VEHICLE EXPLODED!');
+    Game.onExplosion(v.x, v.z, 38);
+
+    // Chain reaction blast radius pushes, damages & ignites nearby vehicles on staggered domino fuses
+    let chained = 0;
+    for (let i = 0; i < this.list.length; i++) {
+      const w = this.list[i];
+      if (w === v || w.exploded) continue;
+      const dx = w.x - v.x;
+      const dz = w.z - v.z;
+      const dd = Math.hypot(dx, dz);
+      if (dd >= BLAST_R || dd < 0.001) continue;
+      const f = 1 - dd / BLAST_R;
+      const nx = dx / dd, nz = dz / dd;
+      const impulse = (w.boat ? 5.0 : 9.2) * f;
+      w.vx += nx * impulse;
+      w.vz += nz * impulse;
+      w.hopV = Math.max(w.hopV || 0, 2.2 * f);
+
+      const wasBurning = w.onFire;
+      const blastDmg = (w.maxHp || 100) * (0.58 + 1.22 * f);
+      this.damage(w, blastDmg, { fuse: 0.72 + Math.random() * 0.45 });
+      if (!wasBurning && w.onFire) chained++;
+    }
+    if (chained > 0 && pDist < 42) toast('CHAIN REACTION!');
+  },
+  hit(v, s, silent = false) {
+    if (v.wrecked || v.exploded || s < 3.5 || (v.dmgCd || 0) > 0) return;
+    v.dmgCd = 0.22;
+    const dmg = Math.min(55, (s - 2.5) * 1.45);
+    if (!silent && (v.drv || (P.veh && Math.hypot(v.x - P.x, v.z - P.z) < 12))) {
+      Aud.bump(s);
+    }
+    this.damage(v, dmg);
   },
   step(dt) {
     const k = In.k, T = performance.now() / 1000, nm = getNightMats();
     for (const v of this.list) {
       const s = v.s, d = v.drv;
       if (v.dmgCd > 0) v.dmgCd -= dt;
-      if (v.dmgStage > 0) Dust.emitDamage(v, dt);
+
+      // Stage 17: Active engine fire burns & detonates even on stationary parked cars
+      if (v.onFire && !v.exploded) {
+        Dust.emitFire(v, dt);
+        v.fuse = (v.fuse || 0) - dt;
+        if (v.fuse <= 0) this.explode(v);
+      } else if (v.dmgStage > 0) {
+        Dust.emitDamage(v, dt);
+      }
+
+      // Vertical bounce/hop settling after explosion kick
+      if (v.hopY > 0 || (v.hopV || 0) !== 0) {
+        v.hopV = (v.hopV || 0) - 16 * dt;
+        v.hopY = (v.hopY || 0) + v.hopV * dt;
+        if (v.hopY <= 0) {
+          v.hopY = 0;
+          v.hopV = Math.abs(v.hopV) > 2.0 ? -v.hopV * 0.28 : 0;
+        }
+        if (!v.boat) v.g.position.y = (v.wrecked ? -0.06 : 0) + v.hopY;
+      }
 
       if (!d && v.vx * v.vx + v.vz * v.vz < 0.0025) {
         v.vx = v.vz = 0;
@@ -129,7 +211,7 @@ export const Veh = {
           v.brakeMeshes && v.brakeMeshes.forEach(m => m.visible = false);
         }
         if (v.boat) {
-          v.g.position.y = (v.wrecked ? -0.45 : -0.25) + Math.sin(T * (v.wrecked ? 1.4 : 2) + v.x) * (v.wrecked ? 0.03 : 0.05);
+          v.g.position.y = (v.wrecked ? -0.45 : -0.25) + Math.sin(T * (v.wrecked ? 1.4 : 2) + v.x) * (v.wrecked ? 0.03 : 0.05) + (v.hopY || 0);
         }
         continue;
       }
@@ -204,7 +286,7 @@ export const Veh = {
       v.g.position.z = v.z;
       v.g.rotation.y = v.h - PI / 2;
       if (v.boat) {
-        v.g.position.y = (v.wrecked ? -0.45 : -0.25) + Math.sin(T * (v.wrecked ? 1.4 : 2) + v.x) * (v.wrecked ? 0.03 : 0.05);
+        v.g.position.y = (v.wrecked ? -0.45 : -0.25) + Math.sin(T * (v.wrecked ? 1.4 : 2) + v.x) * (v.wrecked ? 0.03 : 0.05) + (v.hopY || 0);
       }
     }
     Dust.update(dt);

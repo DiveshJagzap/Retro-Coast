@@ -22,6 +22,9 @@ export const Game = {
     this.hud();
     toast(`${label}! (+1★)`);
   },
+  onExplosion(x, z, radius = 38) {
+    NPC.alert(x, z, 'EXPLOSION', radius);
+  },
   start(cont) {
     if (!cont) Save.reset();
     P.x = Save.d.x; P.z = Save.d.z;
@@ -58,7 +61,7 @@ export const Game = {
       const kmh = Math.round(Math.hypot(P.vx, P.vz) * 3.6);
       const hpPct = Math.max(0, Math.min(100, Math.round((P.veh.hp / (P.veh.maxHp || 100)) * 100)));
       $('spd-val').textContent = String(kmh);
-      $('spd-name').textContent = (P.veh.wrecked || P.veh.hp <= 0) ? 'WRECKED' : P.veh.name;
+      $('spd-name').textContent = P.veh.onFire ? 'ON FIRE!' : (P.veh.wrecked || P.veh.hp <= 0) ? 'WRECKED' : P.veh.name;
       const bar = $('vhp-b');
       bar.style.width = hpPct + '%';
       bar.style.background = hpPct > 55 ? '#8be04e' : hpPct > 25 ? '#f9c74f' : '#e4572e';

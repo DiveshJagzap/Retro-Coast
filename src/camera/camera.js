@@ -13,7 +13,17 @@ export const CamC = {
   z: -12.5,
   leadX: 0,
   leadZ: 0,
+  shakeAmp: 0,
+  shakeDur: 0,
+  shakeT: 0,
   snap: true,
+  shake(amp = 0.7, dur = 0.36) {
+    if (amp > this.shakeAmp * Math.max(0, 1 - this.shakeT / (this.shakeDur || 1))) {
+      this.shakeAmp = amp;
+      this.shakeDur = dur;
+      this.shakeT = 0;
+    }
+  },
   update(dt) {
     const a = 1 - Math.exp(-7 * dt);
     const la = 1 - Math.exp(-3.2 * dt);
@@ -42,6 +52,16 @@ export const CamC = {
       const wppY = (cam.top - cam.bottom) / (renderState.internalH * cam.zoom);
       const snapped = snapTargetToGrid(sx, sy, sz, BASIS.rx, BASIS.ry, BASIS.rz, BASIS.ux, BASIS.uy, BASIS.uz, wppX, wppY);
       sx = snapped.x; sy = snapped.y; sz = snapped.z;
+    }
+
+    // Stage 17: decaying camera micro-shake on explosions
+    if (this.shakeT < this.shakeDur && this.shakeAmp > 0.001) {
+      this.shakeT += dt;
+      const k = Math.max(0, 1 - this.shakeT / this.shakeDur);
+      const mag = this.shakeAmp * k * k;
+      sx += (Math.random() - 0.5) * 2 * mag;
+      sy += (Math.random() - 0.5) * 1.4 * mag;
+      sz += (Math.random() - 0.5) * 2 * mag;
     }
 
     cam.position.set(sx + OFF_X, sy + OFF_Y, sz + OFF_Z);

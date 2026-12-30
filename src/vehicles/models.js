@@ -719,7 +719,8 @@ export function veh(t, x, z, h, col) {
     : 100;
 
   const v = {
-    g, x, z, h, vx: 0, vz: 0, s, hp: maxHp, maxHp, dmgCd: 0, smokeCd: 0, dmgStage: 0, wrecked: false,
+    g, x, z, h, vx: 0, vz: 0, s, hp: maxHp, maxHp, dmgCd: 0, smokeCd: 0, fireCd: 0, dmgStage: 0,
+    wrecked: false, onFire: false, exploded: false, fuse: 0, hopY: 0, hopV: 0,
     wreckTilt: (Math.random() < 0.5 ? -1 : 1) * (b ? 0.14 : 0.055),
     r: s.L / 2, drv: false, stuck: 0, boat: b, name: s.n, sx: x, sz: z,
     tailMeshes: g.userData.tailMeshes || [],
