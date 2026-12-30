@@ -143,7 +143,7 @@ export const Veh = {
       Aud.explode(0.28 + distScale * 0.72);
     }
     if (v.drv) toast('VEHICLE EXPLODED!');
-    Game.onExplosion(v.x, v.z, 38);
+    Game.onExplosion(v.x, v.z, 38, v);
 
     // Chain reaction blast radius pushes, damages & ignites nearby vehicles on staggered domino fuses
     let chained = 0;

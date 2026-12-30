@@ -71,6 +71,7 @@ export const NPC = {
   witnessReports: [],
   alertCount: 0,
   onWitness: null,
+  onPedHit: null,
 
   build(cfg = KEY_LENTO.npcs, area = KEY_LENTO) {
     this.list.length = 0;
@@ -128,7 +129,7 @@ export const NPC = {
         homeX: x, homeZ: z,
         threatX: 0, threatZ: 0,
         dodgeDx: 0, dodgeDz: 0, dodgeDur: 0.62,
-        witnessed: false, reJoin: false
+        witnessed: false, reJoin: false, hitCd: 0
       });
     }
 
@@ -147,7 +148,7 @@ export const NPC = {
         homeX: p.x, homeZ: p.z,
         threatX: 0, threatZ: 0,
         dodgeDx: 0, dodgeDz: 0, dodgeDur: 0.62,
-        witnessed: false, reJoin: false
+        witnessed: false, reJoin: false, hitCd: 0
       });
     });
 
@@ -228,7 +229,40 @@ export const NPC = {
       if (n.special) continue;
       const g = n.g;
 
-      // 1. Check oncoming fast vehicles to trigger instant DODGE hop
+      // 1. Check vehicle impact or oncoming fast-vehicle DODGE hop
+      if (n.hitCd > 0) n.hitCd = Math.max(0, n.hitCd - dt);
+      let wasHit = false;
+      if (n.hitCd <= 0) {
+        for (let j = 0; j < vehs.length; j++) {
+          const v = vehs[j];
+          if (!v || v.boat || v.wrecked) continue;
+          const vSp = Math.hypot(v.vx || 0, v.vz || 0);
+          if (vSp < 3.4) continue;
+          const dx = n.x - v.x;
+          const dz = n.z - v.z;
+          const hitR = (v.s ? Math.max(v.s.W || 1.9, (v.s.L || 4.4) * 0.45) : 1.9) * 0.52 + 0.48;
+          if (dx * dx + dz * dz < hitR * hitR) {
+            n.hitCd = 1.65;
+            const dLen = Math.hypot(dx, dz) || 1;
+            const kx = dx / dLen, kz = dz / dLen;
+            const nx = n.x + kx * 1.15;
+            const nz = n.z + kz * 1.15;
+            if (!isBlocked(nx, nz, 0.36)) { n.x = nx; n.z = nz; }
+            n.state = 'FLEE';
+            n.threatX = v.x;
+            n.threatZ = v.z;
+            n.yaw = Math.atan2(kx, kz);
+            n.stateT = 5.5;
+            n.reJoin = n.mv === 1;
+            g.position.set(n.x, elev(n.x, n.z) + 0.45, n.z);
+            if (v.drv && typeof this.onPedHit === 'function') this.onPedHit(n, v);
+            wasHit = true;
+            break;
+          }
+        }
+      }
+      if (wasHit) continue;
+
       if (n.state !== 'DODGE') {
         let bestTime = 1.15;
         let dodgeNx = 0, dodgeNz = 0;

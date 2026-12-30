@@ -8,6 +8,7 @@ import { P } from '../player/player.js';
 import { ov, toast } from '../ui/ui.js';
 import { NPC } from '../npc/npc.js';
 import { Veh } from '../vehicles/vehicles.js';
+import { Wanted } from './wanted.js';
 
 export const Game = {
   paused: false,
@@ -15,26 +16,33 @@ export const Game = {
   ocean: null,
   wanted: 0,
   lastCrime: null,
-  triggerCrime(label = 'CRIME', x = P.x, z = P.z) {
-    this.wanted = Math.min(6, Math.max(1, this.wanted + 1));
-    this.lastCrime = { label, x, z, t: performance.now() / 1000 };
-    NPC.alert(x, z, label, label === 'EXPLOSION' ? 38 : 28);
-    this.hud();
-    toast(`${label}! (+1★)`);
+  triggerCrime(label = 'CRIME', x = P.x, z = P.z, opts = {}) {
+    const res = Wanted.reportCrime(label, x, z, opts);
+    this.wanted = Wanted.stars;
+    this.lastCrime = Wanted.lastCrime;
+    toast(`${label}! (${this.wanted}★)`);
+    return res;
   },
-  onExplosion(x, z, radius = 38) {
-    NPC.alert(x, z, 'EXPLOSION', radius);
+  onExplosion(x, z, radius = 38, v = null) {
+    const nearPlayer = this.playing && ((v && v.drv) || Math.hypot(x - P.x, z - P.z) < 28);
+    if (nearPlayer) {
+      this.triggerCrime('VEHICLE EXPLOSION', x, z, { radius });
+    } else {
+      NPC.alert(x, z, 'EXPLOSION', radius);
+    }
   },
   start(cont) {
     if (!cont) Save.reset();
     P.x = Save.d.x; P.z = Save.d.z;
     if (!P.ok(P.x, P.z)) { P.x = 6; P.z = -12.5; }
+    P.hp = P.maxHp; P.invuln = 0;
     CamC.x = P.x; CamC.z = P.z;
     P.g.position.set(P.x, 0.12, P.z);
     ov('none');
     $('hud').style.display = 'block';
     $('hint').style.display = Save.d.showHints ? 'block' : 'none';
     if (P.veh) { P.veh.drv = false; P.veh = null; P.g.visible = true; }
+    Wanted.reset();
     Controls.set('walk');
     clearInput();
     this.playing = true;
@@ -81,7 +89,23 @@ export const Game = {
 
   hud() {
     $('cash').textContent = '$' + Save.d.cash;
-    document.querySelectorAll('#st i').forEach((e, i) => e.className = i < this.wanted ? 'on' : '');
+    const st = $('st');
+    if (st) {
+      st.classList.toggle('blink', Wanted.evading && this.wanted > 0 && this.wanted < 6);
+      st.classList.toggle('max', this.wanted >= 6);
+      const stars = st.querySelectorAll('i');
+      stars.forEach((e, i) => {
+        const on = i < this.wanted;
+        const flash = on && Wanted.flashT > 0 && i === Wanted.flashStar;
+        e.className = (on ? 'on' : '') + (flash ? ' flash' : '');
+      });
+    }
+    const hb = $('hpb');
+    if (hb) {
+      const pct = Math.max(0, Math.min(100, Math.round((P.hp / (P.maxHp || 100)) * 100)));
+      hb.style.width = pct + '%';
+      hb.style.background = pct > 55 ? '#8be04e' : pct > 25 ? '#f9c74f' : '#d62828';
+    }
   },
   pause(p) {
     if (!this.playing) return;
@@ -100,6 +124,7 @@ export const Game = {
     this.playing = false;
     clearInput();
     if (P.veh) { P.veh.drv = false; P.veh = null; P.g.visible = true; }
+    Wanted.reset();
     $('use').style.display = $('pr').style.display = $('spdbox').style.display = 'none';
     this.save();
     Save.load();
@@ -107,6 +132,11 @@ export const Game = {
     $('hud').style.display = 'none';
     $('ct').disabled = !Save.has;
   }
+};
+
+Wanted.attach(Game);
+NPC.onPedHit = (n) => {
+  if (Game.playing) Game.triggerCrime(n.isCop ? 'HIT OFFICER' : 'HIT PEDESTRIAN', n.x, n.z);
 };
 
 export function fullscreen() {

@@ -3,6 +3,7 @@ import { $ } from '../core/util.js';
 import { P } from '../player/player.js';
 import { LM, outline } from '../world/geometry.js';
 import { GPS } from './gps.js';
+import { Wanted } from '../game/wanted.js';
 
 const SCALE = 0.5, OX = 190, OY = 90;
 
@@ -77,6 +78,21 @@ export const MM = {
       g.fillStyle = '#1b1024'; g.fillRect(20, 84, 64, 15);
       g.fillStyle = '#5ee88b'; g.font = '700 9px "Courier New",monospace';
       g.textAlign = 'center'; g.fillText('ARRIVED!', 52, 95); g.textAlign = 'left';
+    }
+
+    if (Wanted.stars > 0) {
+      const toMM = (wx, wz) => [52 + (wx - P.x) * SCALE, 52 + (wz - P.z) * SCALE];
+      const strobe = ((Date.now() / 180) | 0) % 2;
+      const drawBlip = (wx, wz, sz) => {
+        const q = toMM(wx, wz);
+        if (q[0] < 3 || q[0] > 101 || q[1] < 3 || q[1] > 101) return;
+        g.fillStyle = '#1b1024';
+        g.fillRect(q[0] - sz - 1, q[1] - sz - 1, (sz + 1) * 2, (sz + 1) * 2);
+        g.fillStyle = strobe ? '#ff3b30' : '#2a6fdb';
+        g.fillRect(q[0] - sz, q[1] - sz, sz * 2, sz * 2);
+      };
+      for (const o of Wanted.officers) if (o.active) drawBlip(o.x, o.z, 2);
+      for (const c of Wanted.cruisers) if (c.active) drawBlip(c.x, c.z, 3);
     }
 
     g.save(); g.translate(52, 52); g.rotate(Math.PI - P.yaw);

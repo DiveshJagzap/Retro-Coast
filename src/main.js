@@ -10,6 +10,7 @@ import { Save } from './core/save.js';
 import { $ } from './core/util.js';
 import { cam, rend, scene } from './engine/renderer.js';
 import { Game } from './game/game.js';
+import { Wanted } from './game/wanted.js';
 import { NPC } from './npc/npc.js';
 import { P } from './player/player.js';
 import { bindUI } from './ui/bindings.js';
@@ -27,7 +28,7 @@ installErrorHandling();
 let last=0,tm=0,tl=0,tsv=0,tc=0;
 
 function frame(t){requestAnimationFrame(frame);const raw=(t-last)/1000||0,dt=Math.max(0,Math.min(raw,.05));last=t;if(raw>=0&&raw<.5)autoQ(raw);
- if(!Game.paused){if(Game.playing){Traffic.update(dt);P.update(dt);Occlusion.update(P.x,P.z,dt);Game.prompt();Aud.engine(!!P.veh,P.veh?Math.hypot(P.vx,P.vz):0);tsv+=dt;if(tsv>10){tsv=0;Game.save()}}else P.g.position.y=.12;
+ if(!Game.paused){if(Game.playing){Traffic.update(dt);P.update(dt);Wanted.update(dt);Occlusion.update(P.x,P.z,dt);Game.prompt();Aud.engine(!!P.veh,P.veh?Math.hypot(P.vx,P.vz):0);tsv+=dt;if(tsv>10){tsv=0;Game.save()}}else P.g.position.y=.12;
   NPC.update(dt);Light.h=(Light.h+dt*1.2/60)%24;tl+=dt;if(tl>.25){tl=0;Light.set(Light.h)}tc+=dt;
   if(tc>.5){tc=0;const h=Light.h|0,m=(Light.h%1*60)|0;$('clk').textContent=(h<10?'0':'')+h+':'+(m<10?'0':'')+m}
   tm+=dt;if(tm>.1&&Game.playing){tm=0;MM.draw()}Game.ocean.material.map.offset.x+=dt*.015;Game.ocean.material.map.offset.y+=dt*.008}
@@ -54,7 +55,7 @@ async function boot(){
     }],
     ['Binding controls',()=>bindUI()]
   ]);
-  window.__rc=Object.assign(Game,{debug:{P,Veh,Traffic,NPC,COL,colChunks,roadGraph:KEY_LENTO.roadGraph,pedGraph:KEY_LENTO.pedGraph,walkable,land,Save}});
+  window.__rc=Object.assign(Game,{debug:{P,Veh,Traffic,NPC,Wanted,COL,colChunks,roadGraph:KEY_LENTO.roadGraph,pedGraph:KEY_LENTO.pedGraph,walkable,land,Save}});
   requestAnimationFrame(frame);
 }
 boot().catch(reportFatal);
