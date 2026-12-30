@@ -5,6 +5,7 @@ import { SPAWNS } from './spawns.js';
 import { NPCS } from './npcs.js';
 import { VEGETATION } from './vegetation.js';
 import { buildRoadGraph } from './splines.js';
+import { buildPedestrianGraph } from './pedGraph.js';
 
 export const KEY_LENTO = {
   id: 'key-lento',
@@ -22,3 +23,4 @@ export const KEY_LENTO = {
 };
 
 KEY_LENTO.roadGraph = buildRoadGraph(KEY_LENTO);
+KEY_LENTO.pedGraph = buildPedestrianGraph(KEY_LENTO);

@@ -47,6 +47,29 @@ ok('roadGraph contains curved Bezier intersection turns',
   `${rg.segments.length} segments, ${rg.turns.length} curved turns`
 );
 
+// Pedestrian sidewalk/crosswalk/boardwalk/doorway graph connectivity
+const pg = KEY_LENTO.pedGraph;
+const seen = new Set();
+if (pg && pg.nodes.length) {
+  const q = [pg.nodes[0].id];
+  seen.add(q[0]);
+  while (q.length) {
+    const id = q.shift();
+    for (const e of pg.adj.get(id) || []) {
+      if (!seen.has(e.to)) { seen.add(e.to); q.push(e.to); }
+    }
+  }
+}
+const xwCount = pg ? pg.edges.filter(e => e.kind === 'crosswalk').length : 0;
+const doorCount = pg ? pg.nodes.filter(n => n.door).length : 0;
+const bwCount = pg ? pg.nodes.filter(n => n.kind === 'boardwalk').length : 0;
+ok('pedGraph is single connected graph with crosswalks, doorways & boardwalk',
+  Boolean(pg) && pg.nodes.length >= 50 && seen.size === pg.nodes.length &&
+  xwCount >= 12 && doorCount >= 8 && bwCount >= 3 &&
+  pg.nodes.every(n => finite(n.x) && finite(n.z)),
+  `${pg.nodes.length} nodes (${seen.size} connected), ${pg.edges.length} edges, ${xwCount} crosswalks, ${doorCount} doorways, ${bwCount} boardwalk`
+);
+
 // 128 m spatial ChunkGrid correctness check
 const grid = new ChunkGrid(128);
 const b1 = grid.insert({ x0: -10, x1: 10, z0: -10, z1: 10 }); // crosses 4 chunks around (0,0)

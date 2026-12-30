@@ -6,6 +6,7 @@ import { Controls } from '../input/controls.js';
 import { clearInput } from '../input/input.js';
 import { P } from '../player/player.js';
 import { ov, toast } from '../ui/ui.js';
+import { NPC } from '../npc/npc.js';
 import { Veh } from '../vehicles/vehicles.js';
 
 export const Game = {
@@ -17,6 +18,7 @@ export const Game = {
   triggerCrime(label = 'CRIME', x = P.x, z = P.z) {
     this.wanted = Math.min(6, Math.max(1, this.wanted + 1));
     this.lastCrime = { label, x, z, t: performance.now() / 1000 };
+    NPC.alert(x, z, label, label === 'EXPLOSION' ? 38 : 28);
     this.hud();
     toast(`${label}! (+1★)`);
   },

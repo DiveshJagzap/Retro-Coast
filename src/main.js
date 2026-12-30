@@ -54,7 +54,7 @@ async function boot(){
     }],
     ['Binding controls',()=>bindUI()]
   ]);
-  window.__rc=Object.assign(Game,{debug:{P,Veh,Traffic,NPC,COL,colChunks,roadGraph:KEY_LENTO.roadGraph,walkable,land,Save}});
+  window.__rc=Object.assign(Game,{debug:{P,Veh,Traffic,NPC,COL,colChunks,roadGraph:KEY_LENTO.roadGraph,pedGraph:KEY_LENTO.pedGraph,walkable,land,Save}});
   requestAnimationFrame(frame);
 }
 boot().catch(reportFatal);
