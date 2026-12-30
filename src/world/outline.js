@@ -47,3 +47,48 @@ export function withHull(geo, mat, scale = 1.055, thick = 0) {
   addHull(m, scale, thick);
   return m;
 }
+
+// Cached seam-free smooth-normal inverted-hull outline for beveled/extruded or off-center shapes.
+// Averages normals across vertices sharing the same quantized position so hard corners never split or drift.
+const _SHULL = {};
+export function buildSmoothHullGeo(srcGeo, thick = 0.04) {
+  const key = `${srcGeo.uuid}_${thick.toFixed(3)}`;
+  if (_SHULL[key]) return _SHULL[key];
+
+  const g = srcGeo.clone();
+  const pos = g.attributes.position;
+  if (!g.attributes.normal) g.computeVertexNormals();
+  const nrm = g.attributes.normal;
+
+  const acc = new Map();
+  for (let i = 0; i < pos.count; i++) {
+    const k = `${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getY(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`;
+    let v = acc.get(k);
+    if (!v) { v = [0, 0, 0]; acc.set(k, v); }
+    v[0] += nrm.getX(i);
+    v[1] += nrm.getY(i);
+    v[2] += nrm.getZ(i);
+  }
+  for (let i = 0; i < pos.count; i++) {
+    const k = `${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getY(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`;
+    const v = acc.get(k);
+    const len = Math.hypot(v[0], v[1], v[2]) || 1;
+    pos.setXYZ(
+      i,
+      pos.getX(i) + (v[0] / len) * thick,
+      pos.getY(i) + (v[1] / len) * thick,
+      pos.getZ(i) + (v[2] / len) * thick
+    );
+  }
+  pos.needsUpdate = true;
+  _SHULL[key] = g;
+  return g;
+}
+
+export function addSmoothHull(mesh, thick = 0.04) {
+  const hull = new THREE.Mesh(buildSmoothHullGeo(mesh.geometry, thick), OUTLINE_MAT);
+  hull.castShadow = false;
+  hull.receiveShadow = false;
+  mesh.add(hull);
+  return hull;
+}

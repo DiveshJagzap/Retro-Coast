@@ -4,16 +4,26 @@ import { KEY_LENTO } from '../data/key-lento/index.js';
 import { PI } from '../core/util.js';
 import { scene } from '../engine/renderer.js';
 import { TM } from '../engine/textures.js';
-import { addHull } from '../world/outline.js';
+import { addHull, addSmoothHull } from '../world/outline.js';
 import { sign } from '../world/helpers.js';
 import { getNightMats, registerBeamMesh } from '../world/nightLights.js';
 import { Traffic } from './traffic.js';
 import { Veh } from './vehicles.js';
 
-// Revamp C: Beveled ExtrudeGeometry side-profile vehicles, class-specific wheels,
-// cached geometries/materials, and shared inverted-hull #1b1024 silhouettes (zero wireframe clutter).
+// Remodeled stylized low-poly 3D vehicles (43 classes).
+// Uses seam-free smooth-normal inverted-hull outlines (addSmoothHull), carved curved wheel arches,
+// painted A/B/C-pillars framing recessed glossy glass, sculpted V-hull boats, alloy rims,
+// class-scaled tires, and full geometry/material caching for mobile FPS.
+
 const BEAM_GEO = new THREE.PlaneGeometry(6.6, 2.5).rotateX(-PI / 2);
 const BRAKE_GLOW_GEO = new THREE.PlaneGeometry(1.7, 1.0).rotateX(-PI / 2);
+const UB = new THREE.BoxGeometry(1, 1, 1);
+const CYL8 = new THREE.CylinderGeometry(1, 1, 1, 8);
+const CYL6 = new THREE.CylinderGeometry(1, 1, 1, 6);
+export const WG = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 14).rotateX(PI / 2);
+export const HB = new THREE.CylinderGeometry(0.24, 0.24, 0.36, 8).rotateX(PI / 2);
+export const CONE = new THREE.ConeGeometry(0.48, 1.12, 10);
+export const SC = new THREE.SphereGeometry(0.44, 10, 8);
 
 const _G = {};
 const _WG = {};
@@ -23,49 +33,150 @@ function getGeo(key, maker) {
 }
 
 // Centered beveled ExtrudeGeometry helper (+x = front, +y = up, z centered at 0).
-function extrudeProfile(key, pts, depth, bevel = 0.08) {
+function extrudePts(key, pts, depth, bevel = 0.06, bSeg = 2) {
   return getGeo(key, () => {
     const sh = new THREE.Shape();
     sh.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
     sh.closePath();
+    return finishExtrude(sh, depth, bevel, bSeg);
+  });
+}
+
+// Extrude a THREE.Shape centered across Z.
+function finishExtrude(sh, depth, bevel = 0.06, bSeg = 2) {
+  const core = Math.max(0.06, depth - bevel * 2);
+  const g = new THREE.ExtrudeGeometry(sh, {
+    depth: core,
+    bevelEnabled: bevel > 0,
+    bevelThickness: bevel,
+    bevelSize: bevel * 0.78,
+    bevelSegments: bSeg,
+    curveSegments: 6
+  });
+  g.translate(0, 0, -core / 2);
+  g.computeVertexNormals();
+  return g;
+}
+
+// Horizontal plan-view boat hull extruded vertically (gives true sharp pointed V-bows!).
+function boatHullGeo(key, L, W, h, bowSharp = 0.56) {
+  return getGeo(key, () => {
+    const hl = L / 2, hw = W / 2;
+    const sh = new THREE.Shape();
+    sh.moveTo(-hl, -hw * 0.86);
+    sh.lineTo(hl * 0.22, -hw);
+    sh.quadraticCurveTo(hl * 0.76, -hw * (1 - bowSharp * 0.65), hl, 0);
+    sh.quadraticCurveTo(hl * 0.76, hw * (1 - bowSharp * 0.65), hl * 0.22, hw);
+    sh.lineTo(-hl, hw * 0.86);
+    sh.closePath();
     const g = new THREE.ExtrudeGeometry(sh, {
-      depth: Math.max(0.08, depth - bevel * 2),
-      bevelEnabled: bevel > 0,
-      bevelThickness: bevel,
-      bevelSize: bevel * 0.72,
-      bevelSegments: 1,
-      curveSegments: 2
+      depth: Math.max(0.12, h - 0.12),
+      bevelEnabled: true,
+      bevelThickness: 0.07,
+      bevelSize: 0.06,
+      bevelSegments: 2,
+      curveSegments: 6
     });
-    g.translate(0, 0, -Math.max(0.08, depth - bevel * 2) / 2);
+    g.rotateX(-PI / 2);
     g.computeVertexNormals();
     return g;
   });
 }
 
-// Cached unit box / cone / sphere helpers (shared across all 43 classes)
-const UB = new THREE.BoxGeometry(1, 1, 1);
-export const WG = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 12).rotateX(PI / 2);
-export const HB = new THREE.CylinderGeometry(0.24, 0.24, 0.36, 8).rotateX(PI / 2);
-export const CONE = new THREE.ConeGeometry(0.5, 1.1, 8);
-export const SC = new THREE.SphereGeometry(0.46, 8, 6);
+// Lower car body side profile with REAL carved curved wheel-arch cutouts!
+function carBodyGeo(key, s, y0, ws) {
+  return getGeo(key, () => {
+    const L = s.L, hl = L / 2, st = s.style;
+    const rawBh = s.bh || 0.78;
+    const wx = L * 0.305;
+    const rearArchX = -wx, frontArchX = wx;
+    const lowRear = y0;
+    const ay = Math.max(lowRear - 0.02, Math.min(lowRear + 0.08, ws.y - ws.r * 0.06));
+    const maxHoriz = Math.max(0.18, Math.min(wx - 0.14, hl - wx - 0.16));
+    // Ensure body beltline stays comfortably above wheel arches on low sports cars & buggies.
+    const bh = Math.max(rawBh, (ay + Math.min(ws.r * 1.12, maxHoriz) - lowRear) + 0.10);
+    const maxVert = Math.max(0.18, (lowRear + bh - 0.08) - ay);
+    const ar = Math.min(ws.r * 1.12, maxHoriz, maxVert);
+    const sh = new THREE.Shape();
 
-const TIRE = TM.m('plain', 0x1b1024);
-const HUB  = TM.m('plain', 0xcfd6e2);
-const WELL = new THREE.MeshBasicMaterial({ color: 0x120a1a });
-const DARK_GLASS = TM.m('plain', 0x3b6f8c);
-const GLOSS_GLASS = TM.m('plain', 0x7fd4e8);
-const CHROME = TM.m('plain', 0xa6aebd);
-const DARK = TM.m('plain', 0x1b1024);
-const CREAM = TM.m('plain', 0xe8dfd0);
+    const rearCutStart = Math.max(-hl + 0.12, rearArchX - ar);
+    const frontCutStart = frontArchX - ar;
+
+    // Bottom edge with semicircular arch cutouts around rear & front wheels
+    sh.moveTo(-hl + 0.08, lowRear + 0.03);
+    sh.lineTo(rearCutStart, lowRear);
+    sh.absarc(rearArchX, ay, ar, PI, 0, true);
+    sh.lineTo(frontCutStart, lowRear);
+    sh.absarc(frontArchX, ay, ar, PI, 0, true);
+    sh.lineTo(hl - 0.08, lowRear);
+
+    // Front nose, hood slope, beltline & rear tail profile by class
+    if (st === 'super' || st === 'driftcar') {
+      const archTop = Math.min(lowRear + bh * 0.98, ay + ar + 0.09);
+      sh.lineTo(hl, lowRear + bh * 0.24);
+      sh.quadraticCurveTo(hl - 0.06, Math.max(lowRear + bh * 0.72, archTop), hl - 0.44, Math.max(lowRear + bh * 0.88, archTop));
+      sh.lineTo(hl * 0.24, lowRear + bh);
+      sh.lineTo(-hl * 0.46, lowRear + bh * 1.06);
+      sh.lineTo(-hl, lowRear + bh * 0.92);
+      sh.lineTo(-hl, lowRear + 0.12);
+    } else if (st === 'muscle' || st === 'coupe' || st === 'rally' || st === 'lowrider' || st === 'classic') {
+      const archTop = Math.min(lowRear + bh * 0.98, ay + ar + 0.08);
+      sh.lineTo(hl, lowRear + bh * 0.34);
+      sh.lineTo(hl - 0.06, Math.max(lowRear + bh * 0.82, archTop));
+      sh.lineTo(hl - 0.32, Math.max(lowRear + bh * 0.94, archTop));
+      sh.lineTo(hl * 0.26, lowRear + bh);
+      sh.lineTo(-hl * 0.56, lowRear + bh);
+      sh.lineTo(-hl + 0.04, lowRear + bh * 0.92);
+      sh.lineTo(-hl, lowRear + bh * 0.36);
+    } else if (st === 'pickup' || st === 'towtruck' || st === 'flatbed' || st === 'dumptruck' || st === 'garbage' || st === 'monstercar') {
+      sh.lineTo(hl, lowRear + bh * 0.42);
+      sh.lineTo(hl - 0.06, lowRear + bh * 0.88);
+      sh.lineTo(hl - 0.28, lowRear + bh);
+      sh.lineTo(-hl, lowRear + bh);
+      sh.lineTo(-hl, lowRear + 0.12);
+    } else if (st === 'van' || st === 'panelvan' || st === 'minivan' || st === 'ambulance' || st === 'swat' || st === 'schoolbus' || st === 'frosty') {
+      sh.lineTo(hl, lowRear + bh * 0.40);
+      sh.lineTo(hl - 0.08, lowRear + bh * 0.90);
+      sh.lineTo(hl - 0.30, lowRear + bh);
+      sh.lineTo(-hl + 0.05, lowRear + bh);
+      sh.lineTo(-hl, lowRear + bh * 0.86);
+      sh.lineTo(-hl, lowRear + 0.10);
+    } else {
+      const archTop = Math.min(lowRear + bh * 0.98, ay + ar + 0.07);
+      sh.lineTo(hl, lowRear + bh * 0.36);
+      sh.lineTo(hl - 0.08, Math.max(lowRear + bh * 0.82, archTop));
+      sh.lineTo(hl - 0.34, Math.max(lowRear + bh * 0.94, archTop));
+      sh.lineTo(hl * 0.28, lowRear + bh);
+      sh.lineTo(-hl * 0.72, lowRear + bh);
+      sh.lineTo(-hl + 0.06, lowRear + bh * 0.88);
+      sh.lineTo(-hl, lowRear + 0.12);
+    }
+    sh.closePath();
+    return finishExtrude(sh, s.W, 0.085, 2);
+  });
+}
+
+// Materials (all cached)
+const TIRE       = TM.m('plain', 0x1e1828);
+const RIM        = TM.m('plain', 0xd8dfe8);
+const RIM_DARK   = TM.m('plain', 0x3b3348);
+const DARK       = TM.m('plain', 0x1b1024);
+const CHROME     = TM.m('plain', 0xb6beca);
+const CREAM      = TM.m('plain', 0xf0e7d6);
+const GLASS      = TM.m('plain', 0x2d5875);
+const GLASS_HI   = new THREE.MeshBasicMaterial({ color: 0x9ae6fa, transparent: true, opacity: 0.42, depthWrite: false });
+const RUB        = TM.m('plain', 0x2b2435);
 
 function getWheelGeo(r, w) {
   const k = `${r.toFixed(2)}_${w.toFixed(2)}`;
   if (!_WG[k]) {
     _WG[k] = {
-      tire: new THREE.CylinderGeometry(r, r, w, 12).rotateX(PI / 2),
-      hub:  new THREE.CylinderGeometry(r * 0.56, r * 0.56, w + 0.04, 8).rotateX(PI / 2),
-      cap:  new THREE.CylinderGeometry(r * 0.24, r * 0.24, w + 0.07, 6).rotateX(PI / 2)
+      tire:  new THREE.CylinderGeometry(r, r, w, 14).rotateX(PI / 2),
+      rim:   new THREE.CylinderGeometry(r * 0.62, r * 0.62, w + 0.02, 10).rotateX(PI / 2),
+      dish:  new THREE.CylinderGeometry(r * 0.48, r * 0.48, w + 0.035, 8).rotateX(PI / 2),
+      spoke: new THREE.BoxGeometry(r * 1.12, r * 0.15, w + 0.048),
+      cap:   new THREE.CylinderGeometry(r * 0.17, r * 0.17, w + 0.065, 6).rotateX(PI / 2)
     };
   }
   return _WG[k];
@@ -73,117 +184,178 @@ function getWheelGeo(r, w) {
 
 function getWheelSpec(s) {
   const st = s.style;
-  if (st === 'monstercar') return { r: 0.88, w: 0.68, y: 0.88, rise: 0.58 };
+  if (st === 'monstercar') return { r: 0.88, w: 0.68, y: 0.88, rise: 0.60 };
   if (st === 'firetruck' || st === 'garbage' || st === 'dumptruck' || st === 'schoolbus' || st === 'flatbed') {
-    return { r: 0.56, w: 0.44, y: 0.56, rise: 0.14 };
+    return { r: 0.56, w: 0.44, y: 0.56, rise: 0.16 };
   }
   if (st === 'ambulance' || st === 'swat' || st === 'towtruck' || st === 'suv' || st === 'pickup' || st === 'van' || st === 'panelvan' || st === 'minivan' || st === 'frosty') {
-    return { r: 0.48, w: 0.38, y: 0.48, rise: 0.06 };
+    return { r: 0.48, w: 0.38, y: 0.48, rise: 0.08 };
   }
-  if (st === 'buggy') return { r: 0.46, w: 0.40, y: 0.46, rise: 0.08 };
-  if (st === 'compact' || st === 'golfcart') return { r: 0.33, w: 0.26, y: 0.33, rise: -0.06 };
+  if (st === 'buggy') return { r: 0.46, w: 0.40, y: 0.46, rise: 0.10 };
+  if (st === 'compact' || st === 'golfcart') return { r: 0.33, w: 0.26, y: 0.33, rise: -0.05 };
   if (st === 'scooter') return { r: 0.27, w: 0.17, y: 0.27, rise: 0 };
   if (st === 'sportbike' || st === 'cruiser' || st === 'dirtbike') return { r: 0.36, w: 0.22, y: 0.36, rise: 0 };
   if (st === 'super' || st === 'muscle' || st === 'driftcar' || st === 'rally') {
-    return { r: 0.43, w: 0.40, y: 0.43, rise: 0 };
+    return { r: 0.43, w: 0.40, y: 0.43, rise: 0.01 };
   }
-  return { r: 0.42, w: 0.34, y: 0.42, rise: 0 };
+  return { r: 0.42, w: 0.34, y: 0.42, rise: 0.02 };
 }
 
-function addWheel(g, x, y, z, r = 0.42, w = 0.34, hull = true) {
+function addWheel(g, x, y, z, r = 0.42, w = 0.34) {
   const wg = getWheelGeo(r, w);
-  const m = new THREE.Mesh(wg.tire, TIRE);
-  m.position.set(x, y, z);
-  m.castShadow = true;
-  if (hull) addHull(m, [1.06, 1.06, 1.08]);
-  const hb = new THREE.Mesh(wg.hub, HUB);
-  hb.position.set(x, y, z + (z >= 0 ? 0.02 : -0.02));
-  hb.castShadow = false;
-  const cp = new THREE.Mesh(wg.cap, DARK);
-  cp.position.set(x, y, z + (z >= 0 ? 0.03 : -0.03));
-  cp.castShadow = false;
-  g.add(m, hb, cp);
+  const tire = new THREE.Mesh(wg.tire, TIRE);
+  tire.position.set(x, y, z);
+  tire.castShadow = true;
+  addSmoothHull(tire, 0.028);
+
+  const sideSign = z >= 0 ? 1 : -1;
+  const rim = new THREE.Mesh(wg.rim, RIM_DARK);
+  rim.position.set(x, y, z + sideSign * 0.008);
+  rim.castShadow = false;
+
+  const dish = new THREE.Mesh(wg.dish, RIM);
+  dish.position.set(x, y, z + sideSign * 0.012);
+  dish.castShadow = false;
+
+  const sp1 = new THREE.Mesh(wg.spoke, RIM);
+  sp1.position.set(x, y, z + sideSign * 0.014);
+  sp1.castShadow = false;
+  const sp2 = new THREE.Mesh(wg.spoke, RIM);
+  sp2.position.set(x, y, z + sideSign * 0.014);
+  sp2.rotation.z = PI / 2;
+  sp2.castShadow = false;
+
+  const cap = new THREE.Mesh(wg.cap, DARK);
+  cap.position.set(x, y, z + sideSign * 0.018);
+  cap.castShadow = false;
+
+  g.add(tire, rim, dish, sp1, sp2, cap);
 }
 
-// Fast helper for secondary detail slabs using shared UB (no per-call BoxGeometry allocation!)
-function slab(g, w, h, d, colOrMat, px, py, pz, hull = 0, cast = false) {
+// Fast shared-box helper (zero per-call BoxGeometry allocation!)
+function part(g, w, h, d, colOrMat, px, py, pz, hullThick = 0, cast = false) {
   const mat = typeof colOrMat === 'number' ? TM.m('plain', colOrMat) : colOrMat;
   const m = new THREE.Mesh(UB, mat);
   m.scale.set(w, h, d);
   m.position.set(px, py + h / 2, pz);
   m.castShadow = cast;
   m.receiveShadow = false;
-  if (hull) {
-    const t = typeof hull === 'number' ? hull : 0.03;
-    addHull(m, [1 + (t * 2) / Math.max(0.08, w), 1 + (t * 2) / Math.max(0.08, h), 1 + (t * 2) / Math.max(0.08, d)]);
-  }
+  if (hullThick > 0) addHull(m, 0, hullThick);
   g.add(m);
   return m;
 }
 
-// Build crisp side-profile points for the lower sculpted body & cabin greenhouse
-function carProfilePoints(s, y0) {
-  const L = s.L, hl = L / 2;
-  const bh = s.bh || 0.78;
-  const st = s.style;
-  if (st === 'super' || st === 'driftcar') {
-    return [
-      [-hl + 0.08, y0], [hl - 0.16, y0], [hl, y0 + bh * 0.42],
-      [hl - 0.25, y0 + bh * 0.85], [hl * 0.25, y0 + bh],
-      [-hl * 0.35, y0 + bh * 1.05], [-hl, y0 + bh * 0.94], [-hl, y0 + 0.12]
-    ];
-  }
-  if (st === 'muscle' || st === 'coupe' || st === 'rally' || st === 'lowrider' || st === 'classic') {
-    return [
-      [-hl + 0.06, y0], [hl - 0.08, y0], [hl, y0 + bh * 0.56],
-      [hl - 0.16, y0 + bh * 0.92], [hl * 0.32, y0 + bh],
-      [-hl * 0.55, y0 + bh], [-hl, y0 + bh * 0.90], [-hl, y0 + 0.10]
-    ];
-  }
-  if (st === 'pickup' || st === 'towtruck' || st === 'flatbed' || st === 'dumptruck' || st === 'garbage' || st === 'monstercar') {
-    return [
-      [-hl + 0.05, y0], [hl - 0.06, y0], [hl, y0 + bh * 0.62],
-      [hl - 0.14, y0 + bh], [-hl, y0 + bh], [-hl, y0 + 0.08]
-    ];
-  }
-  return [
-    [-hl + 0.06, y0], [hl - 0.08, y0], [hl, y0 + bh * 0.58],
-    [hl - 0.15, y0 + bh * 0.96], [hl * 0.35, y0 + bh],
-    [-hl * 0.72, y0 + bh], [-hl, y0 + bh * 0.90], [-hl, y0 + 0.08]
-  ];
+function cyl(g, r, len, colOrMat, px, py, pz, rx = 0, ry = 0, rz = 0, cast = false) {
+  const mat = typeof colOrMat === 'number' ? TM.m('plain', colOrMat) : colOrMat;
+  const m = new THREE.Mesh(CYL8, mat);
+  m.scale.set(r, len, r);
+  m.position.set(px, py, pz);
+  m.rotation.set(rx, ry, rz);
+  m.castShadow = cast;
+  g.add(m);
+  return m;
 }
 
-function cabinProfilePoints(s, yTop) {
+// Add a crisp angled pillar bar between 2 side points (A, B, or C pillar!)
+function addPillar(g, x0, y0, x1, y1, z, thick, mat) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const len = Math.hypot(dx, dy);
+  const m = new THREE.Mesh(UB, mat);
+  m.scale.set(len, thick, thick * 0.9);
+  m.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, z);
+  m.rotation.z = Math.atan2(dy, dx);
+  m.castShadow = false;
+  g.add(m);
+}
+
+// Painted sculpted greenhouse with inset glossy glass, diagonal windshield sheen & A/B/C pillars!
+function addGreenhouse(g, s, cabY, bodyMat, roofMat, opts = {}) {
+  const st = s.style;
   const ch = s.ch || 0.72;
   const cx = s.cx || -0.2;
   const cl = s.cl || 2.3;
-  const x0 = cx - cl / 2, x1 = cx + cl / 2;
-  const st = s.style;
+  const gw = s.W * (opts.wScale || 0.85);
+  const x0 = cx - cl / 2;
+  const x1 = cx + cl / 2;
+
+  // Determine front/rear roof rake by silhouette style
+  let bx0 = x0 - 0.24, bx1 = x1 + 0.30;
+  let tx0 = x0 + 0.18, tx1 = x1 - 0.24;
   if (st === 'super' || st === 'coupe' || st === 'driftcar') {
-    return [
-      [x0 - 0.35, yTop], [x1 + 0.42, yTop],
-      [x1 - 0.25, yTop + ch * 0.96], [x0 + 0.28, yTop + ch]
-    ];
+    bx0 = x0 - 0.38; bx1 = x1 + 0.36;
+    tx0 = x0 + 0.32; tx1 = x1 - 0.26;
+  } else if (st === 'hatch' || st === 'wagon' || st === 'suv' || st === 'minivan' || st === 'compact' || st === 'rally') {
+    bx0 = x0 - 0.14; bx1 = x1 + 0.26;
+    tx0 = x0 + 0.04; tx1 = x1 - 0.24;
+  } else if (opts.upright) {
+    bx0 = x0; bx1 = x1 + 0.20;
+    tx0 = x0 + 0.02; tx1 = x1 - 0.14;
   }
-  if (st === 'hatch' || st === 'wagon' || st === 'suv' || st === 'minivan' || st === 'compact' || st === 'rally') {
-    return [
-      [x0 - 0.12, yTop], [x1 + 0.28, yTop],
-      [x1 - 0.24, yTop + ch], [x0 + 0.06, yTop + ch]
-    ];
-  }
-  if (st === 'van' || st === 'panelvan' || st === 'frosty' || st === 'ambulance' || st === 'swat' || st === 'schoolbus') {
-    return [
-      [x0, yTop], [x1 + 0.24, yTop],
-      [x1 - 0.14, yTop + ch], [x0 + 0.02, yTop + ch]
-    ];
-  }
-  return [
-    [x0 - 0.28, yTop], [x1 + 0.34, yTop],
-    [x1 - 0.24, yTop + ch], [x0 + 0.20, yTop + ch]
+
+  // Inset glossy tinted glass greenhouse core
+  const gPts = [[bx0, cabY], [bx1, cabY], [tx1, cabY + ch - 0.06], [tx0, cabY + ch - 0.06]];
+  const glGeo = extrudePts(`gh_${st}_${s.L}_${s.W}_${ch}`, gPts, gw, 0.04, 1);
+  const glM = new THREE.Mesh(glGeo, GLASS);
+  glM.castShadow = true;
+  addSmoothHull(glM, 0.03);
+  g.add(glM);
+
+  // Subtle windshield sky sheen strip on front & rear sloped glass
+  const wsDx = bx1 - tx1, wsDy = ch - 0.06;
+  const wsLen = Math.hypot(wsDx, wsDy) * 0.62;
+  const wsAng = Math.atan2(wsDy, -wsDx);
+  const wsHi = new THREE.Mesh(UB, GLASS_HI);
+  wsHi.scale.set(0.03, wsLen, gw * 0.72);
+  wsHi.position.set((bx1 + tx1) * 0.5 + 0.045, cabY + wsDy * 0.52, 0);
+  wsHi.rotation.z = -(PI / 2 - wsAng);
+  wsHi.castShadow = false;
+  g.add(wsHi);
+
+  // Painted solid roof cap (slightly wider than glass for crisp overhang)
+  const rLen = (tx1 - tx0) + 0.22;
+  const rPts = [
+    [tx0 - 0.08, cabY + ch - 0.09],
+    [tx1 + 0.08, cabY + ch - 0.09],
+    [tx1 + 0.02, cabY + ch + 0.06],
+    [tx0 - 0.02, cabY + ch + 0.06]
   ];
+  const rGeo = extrudePts(`roof_${st}_${s.L}_${s.W}_${ch}`, rPts, gw + 0.09, 0.035, 1);
+  const roofM = new THREE.Mesh(rGeo, roofMat);
+  roofM.castShadow = true;
+  addSmoothHull(roofM, 0.028);
+  g.add(roofM);
+
+  // Real painted A, B, and C pillars framing the recessed glass on BOTH sides!
+  const pZ = gw * 0.5 + 0.015;
+  [-1, 1].forEach(k => {
+    addPillar(g, bx1 - 0.02, cabY + 0.02, tx1 - 0.02, cabY + ch - 0.06, k * pZ, 0.09, roofMat);
+    addPillar(g, bx0 + 0.03, cabY + 0.02, tx0 + 0.03, cabY + ch - 0.06, k * pZ, 0.13, roofMat);
+    if (st !== 'pickup' && st !== 'towtruck' && st !== 'flatbed' && st !== 'dumptruck' && st !== 'monstercar') {
+      const midX = (tx0 + tx1) * 0.5 + 0.08;
+      addPillar(g, midX, cabY + 0.02, midX, cabY + ch - 0.06, k * pZ, 0.09, DARK);
+    }
+    if (st === 'limo') {
+      addPillar(g, cx - 1.25, cabY + 0.02, cx - 1.25, cabY + ch - 0.06, k * pZ, 0.14, DARK);
+      addPillar(g, cx + 1.15, cabY + 0.02, cx + 1.15, cabY + ch - 0.06, k * pZ, 0.14, DARK);
+    }
+  });
+
+  return { bx0, bx1, tx0, tx1, topY: cabY + ch + 0.06, rLen };
 }
 
-// Sculpted multi-part retro low-poly 3D vehicle builder (43 classes).
+// Boxy commercial/emergency rear body with clean beveled corners & smooth hull
+function addBoxModule(g, key, w, h, d, colOrMat, px, py, pz, bevel = 0.07) {
+  const geo = extrudePts(key, [[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]], d, bevel, 2);
+  const mat = typeof colOrMat === 'number' ? TM.m('plain', colOrMat) : colOrMat;
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(px, py, pz);
+  m.castShadow = true;
+  addSmoothHull(m, 0.032);
+  g.add(m);
+  return m;
+}
+
+// Remodeled hero 3D vehicle builder (43 classes).
 export function veh(t, x, z, h, col) {
   const s = VT[t] || VT.sedan;
   const g = new THREE.Group();
@@ -193,7 +365,7 @@ export function veh(t, x, z, h, col) {
   const c = col !== undefined ? col : s.col;
   const bodyMat = TM.m('plain', c);
   const ws = getWheelSpec(s);
-  const y0 = b ? 0.05 : (0.36 + ws.rise);
+  const y0 = b ? 0.05 : (0.34 + ws.rise);
   const L = s.L, W = s.W;
 
   g.position.set(x, b ? -0.25 : 0, z);
@@ -201,146 +373,150 @@ export function veh(t, x, z, h, col) {
   scene.add(g);
 
   if (b) {
-    // --- BOATS (Extruded tapered hulls + cabins + outboard motors) ---
-    const hullPts = [
-      [-L / 2, y0 + 0.10], [L * 0.20, y0], [L * 0.50, y0 + bh * 0.58],
-      [L * 0.48, y0 + bh], [-L / 2, y0 + bh * 0.96]
-    ];
+    // --- BOATS (True pointed V-hulls extruded vertically + sleek decks & glass) ---
     const hCol = st === 'yacht' ? 0xf4efe6 : c;
-    const hGeo = extrudeProfile(`bhull_${st}_${L}_${bh}_${W}`, hullPts, W, 0.09);
+    const hGeo = boatHullGeo(`vhull_${st}_${L}_${W}_${bh}`, L, W, bh, st === 'fishingboat' ? 0.42 : 0.72);
     const hullM = new THREE.Mesh(hGeo, TM.m('plain', hCol));
+    hullM.position.y = y0;
     hullM.castShadow = true;
-    addHull(hullM, [1.03, 1.07, 1.04]);
+    addSmoothHull(hullM, 0.04);
     g.add(hullM);
 
     if (st === 'jetski') {
-      slab(g, L * 0.74, 0.12, W * 0.90, 0x1fb5a8, -L * 0.02, y0 + bh * 0.86, 0);
-      slab(g, 1.15, 0.28, 0.52, DARK, -0.35, y0 + bh * 0.95, 0, 0.025);
-      slab(g, 0.18, 0.42, 0.76, 0x2a2836, 0.50, y0 + bh * 0.92, 0, 0.025);
+      part(g, L * 0.62, 0.10, W * 0.78, 0x1fb5a8, -0.15, y0 + bh * 0.90, 0);
+      const seat = new THREE.Mesh(extrudePts('js_seat', [[-0.65, 0], [0.45, 0], [0.22, 0.34], [-0.55, 0.28]], 0.46, 0.06), DARK);
+      seat.position.set(-0.28, y0 + bh * 0.88, 0);
+      addSmoothHull(seat, 0.025);
+      g.add(seat);
+      part(g, 0.14, 0.36, 0.72, 0x2a2836, 0.46, y0 + bh * 0.96, 0, 0.02);
     } else if (st === 'speedboat') {
-      slab(g, L * 0.78, 0.14, W + 0.06, 0xf4efe6, -L * 0.08, y0 + bh * 0.65, 0);
-      const wg = extrudeProfile(`bws_${st}`, [[-0.2, 0], [0.45, 0], [0.0, 0.52], [-0.2, 0.52]], W * 0.76, 0.03);
-      const wsm = new THREE.Mesh(wg, GLOSS_GLASS);
-      wsm.position.set(0.45, y0 + bh * 0.95, 0);
-      addHull(wsm, 1.06);
+      part(g, L * 0.68, 0.11, W * 0.92, 0xf4efe6, -0.25, y0 + bh * 0.68, 0);
+      part(g, L * 0.56, 0.10, W * 0.72, 0x262030, -0.42, y0 + bh * 0.88, 0);
+      const wsG = extrudePts('sb_ws', [[-0.35, 0], [0.68, 0], [0.10, 0.48], [-0.35, 0.48]], W * 0.72, 0.03, 1);
+      const wsm = new THREE.Mesh(wsG, GLASS);
+      wsm.position.set(0.50, y0 + bh * 0.92, 0);
+      addSmoothHull(wsm, 0.025);
       g.add(wsm);
-      slab(g, 1.2, 0.30, W * 0.70, CREAM, -0.95, y0 + bh * 0.92, 0, 0.025);
-      [-0.38, 0.38].forEach(oz => slab(g, 0.48, 0.78, 0.32, 0x2a2736, -L / 2 - 0.16, y0 + 0.08, oz, 0.025));
+      part(g, 1.0, 0.28, W * 0.64, CREAM, -0.95, y0 + bh * 0.90, 0, 0.02);
+      [-0.38, 0.38].forEach(oz => addBoxModule(g, 'ob_sm', 0.44, 0.74, 0.30, 0x252030, -L / 2 - 0.16, y0 + 0.06, oz, 0.04));
     } else if (st === 'yacht') {
-      slab(g, L * 0.88, 0.18, W + 0.08, 0x1d3557, -L * 0.04, y0 + bh * 0.50, 0);
-      const cabG = extrudeProfile('byacht_cab', [[-2.4, 0], [2.1, 0], [1.45, 1.02], [-2.25, 1.02]], W * 0.82, 0.08);
+      part(g, L * 0.72, 0.16, W * 0.92, 0x1d3557, -0.35, y0 + bh * 0.52, 0);
+      part(g, L * 0.66, 0.06, W * 0.80, 0xc9a97a, -0.15, y0 + bh * 0.94, 0);
+      const cabG = extrudePts('yc_cab', [[-2.5, 0], [2.2, 0], [1.45, 0.98], [-2.35, 0.98]], W * 0.78, 0.08);
       const cabM = new THREE.Mesh(cabG, CREAM);
-      cabM.position.set(-0.25, y0 + bh * 0.95, 0);
+      cabM.position.set(-0.25, y0 + bh * 0.94, 0);
       cabM.castShadow = true;
-      addHull(cabM, 1.03);
+      addSmoothHull(cabM, 0.038);
       g.add(cabM);
-      slab(g, 3.8, 0.36, W * 0.86, DARK_GLASS, -0.15, y0 + bh + 0.36, 0);
-      const topG = extrudeProfile('byacht_top', [[-1.6, 0], [1.05, 0], [0.6, 0.62], [-1.5, 0.62]], W * 0.60, 0.06);
+      part(g, 3.6, 0.34, W * 0.82, GLASS, -0.15, y0 + bh + 0.38, 0);
+      const topG = extrudePts('yc_top', [[-1.65, 0], [1.10, 0], [0.58, 0.58], [-1.52, 0.58]], W * 0.56, 0.06);
       const topM = new THREE.Mesh(topG, CREAM);
-      topM.position.set(-0.65, y0 + bh + 1.0, 0);
-      addHull(topM, 1.04);
+      topM.position.set(-0.65, y0 + bh + 0.98, 0);
+      addSmoothHull(topM, 0.03);
       g.add(topM);
+      part(g, 1.5, 0.24, W * 0.58, GLASS, -0.30, y0 + bh + 1.18, 0);
     } else if (st === 'fishingboat') {
-      slab(g, L * 0.88, 0.16, W + 0.06, 0xf4efe6, -L * 0.04, y0 + bh * 0.56, 0);
-      const cb = slab(g, 2.05, 1.40, W * 0.66, CREAM, 0.92, y0 + bh * 0.92, 0, 0.04, true);
-      cb.castShadow = true;
-      slab(g, 2.12, 0.48, W * 0.70, DARK_GLASS, 0.92, y0 + bh + 0.68, 0);
-      slab(g, 0.16, 2.45, 0.16, CHROME, -1.65, y0 + bh * 0.92, 0, 0.02);
-      slab(g, 2.1, 0.12, 0.12, CHROME, -1.65, y0 + bh + 1.82, 0);
+      part(g, L * 0.72, 0.14, W * 0.94, 0xf4efe6, -0.30, y0 + bh * 0.58, 0);
+      addBoxModule(g, 'fb_cab', 2.0, 1.38, W * 0.62, CREAM, 0.92, y0 + bh * 0.90, 0, 0.06);
+      part(g, 2.08, 0.44, W * 0.66, GLASS, 0.92, y0 + bh + 0.68, 0);
+      cyl(g, 0.07, 2.45, CHROME, -1.65, y0 + bh + 1.15, 0);
+      cyl(g, 0.055, 2.1, CHROME, -1.65, y0 + bh + 1.85, 0, PI / 2, 0, 0);
     } else if (st === 'inflatable') {
       [-1, 1].forEach(k => {
-        const tg = getGeo('inf_t', () => new THREE.CylinderGeometry(0.24, 0.24, L * 0.84, 8).rotateZ(PI / 2));
-        const tm = new THREE.Mesh(tg, bodyMat);
-        tm.position.set(-0.05, y0 + 0.28, k * W * 0.42);
-        addHull(tm, [1.02, 1.12, 1.12]);
-        g.add(tm);
+        cyl(g, 0.26, L * 0.78, bodyMat, -0.15, y0 + 0.28, k * W * 0.40, 0, 0, PI / 2, true);
       });
-      slab(g, 0.52, 0.74, 0.36, 0x2a2736, -L / 2 - 0.10, y0 + 0.08, 0, 0.025);
+      part(g, L * 0.55, 0.12, W * 0.60, 0x3b3d4a, -0.15, y0 + 0.12, 0);
+      addBoxModule(g, 'ob_inf', 0.48, 0.70, 0.34, 0x252030, -L / 2 - 0.10, y0 + 0.06, 0, 0.04);
     } else {
-      slab(g, L * 0.86, 0.16, W + 0.06, 0xd62828, -L * 0.03, y0 + bh * 0.58, 0);
-      slab(g, L * 0.62, 0.18, W * 0.74, 0xc9b99a, -L * 0.16, y0 + bh * 0.82, 0);
-      const wg = extrudeProfile('bstd_ws', [[-0.15, 0], [0.42, 0], [0.05, 0.68], [-0.15, 0.68]], W * 0.74, 0.03);
-      const wsm = new THREE.Mesh(wg, GLOSS_GLASS);
-      wsm.position.set(0.55, y0 + bh * 0.94, 0);
-      addHull(wsm, 1.06);
+      part(g, L * 0.70, 0.14, W * 0.94, 0xd62828, -0.25, y0 + bh * 0.60, 0);
+      part(g, L * 0.58, 0.12, W * 0.72, 0xc9a97a, -0.22, y0 + bh * 0.86, 0);
+      const wsG = extrudePts('std_ws', [[-0.25, 0], [0.52, 0], [0.06, 0.64], [-0.25, 0.64]], W * 0.72, 0.03, 1);
+      const wsm = new THREE.Mesh(wsG, GLASS);
+      wsm.position.set(0.55, y0 + bh * 0.92, 0);
+      addSmoothHull(wsm, 0.025);
       g.add(wsm);
-      slab(g, 0.82, 0.52, 0.92, 0x353242, -0.1, y0 + bh * 0.92, 0, 0.03);
-      slab(g, 0.75, 0.32, W * 0.70, CREAM, -1.65, y0 + bh * 0.92, 0, 0.025);
-      slab(g, 0.52, 0.90, 0.40, 0x2a2736, -L / 2 - 0.14, y0, 0, 0.025);
+      addBoxModule(g, 'ob_std', 0.48, 0.86, 0.38, 0x252030, -L / 2 - 0.14, y0, 0, 0.04);
+      part(g, 0.72, 0.32, W * 0.66, CREAM, -1.65, y0 + bh * 0.90, 0, 0.02);
     }
   } else if (s.bike) {
-    // --- BIKES & SCOOTER (Slim tires + extruded sculpted tank/fairing) ---
-    addWheel(g, L * 0.36, ws.y, 0, ws.r, ws.w, true);
-    addWheel(g, -L * 0.36, ws.y, 0, ws.r, ws.w, true);
+    // --- BIKES & SCOOTER (Forks, fenders, sculpted tank/fairing, saddle, exhaust) ---
+    addWheel(g, L * 0.36, ws.y, 0, ws.r, ws.w);
+    addWheel(g, -L * 0.36, ws.y, 0, ws.r, ws.w);
     const bkPts = st === 'scooter'
-      ? [[-L * 0.42, 0.34], [L * 0.22, 0.30], [L * 0.30, 0.96], [L * 0.12, 0.96], [L * 0.05, 0.48], [-L * 0.12, 0.74], [-L * 0.44, 0.74]]
-      : [[-L * 0.44, 0.52], [-L * 0.08, 0.44], [L * 0.24, 0.52], [L * 0.30, 0.98], [L * 0.04, 1.08], [-L * 0.18, 0.82], [-L * 0.44, 0.86]];
-    const bkGeo = extrudeProfile(`bike_${st}`, bkPts, W * 0.52, 0.06);
-    const bkM = new THREE.Mesh(bkGeo, bodyMat);
+      ? [[-L * 0.44, 0.36], [L * 0.22, 0.32], [L * 0.30, 0.96], [L * 0.12, 0.96], [L * 0.05, 0.48], [-L * 0.12, 0.78], [-L * 0.44, 0.78]]
+      : [[-L * 0.44, 0.56], [-L * 0.08, 0.46], [L * 0.24, 0.54], [L * 0.30, 1.00], [L * 0.02, 1.12], [-L * 0.18, 0.82], [-L * 0.46, 0.88]];
+    const bkM = new THREE.Mesh(extrudePts(`bk2_${st}`, bkPts, W * 0.48, 0.06), bodyMat);
     bkM.castShadow = true;
-    addHull(bkM, [1.05, 1.06, 1.12]);
+    addSmoothHull(bkM, 0.032);
     g.add(bkM);
-    slab(g, L * 0.36, 0.14, W * 0.48, DARK, -0.22, 0.76, 0);
-    slab(g, 0.10, 0.46, 0.78, CHROME, L * 0.24, 0.84, 0, 0.02);
-    slab(g, 0.14, 0.18, 0.20, 0xfff0a3, L * 0.34, 0.90, 0);
-    if (st === 'scooter') slab(g, 0.42, 0.38, 0.42, CREAM, -L * 0.44, 0.86, 0, 0.03);
+    // Front twin fork tubes
+    [-0.10, 0.10].forEach(oz => cyl(g, 0.032, 0.68, CHROME, L * 0.31, ws.y + 0.24, oz, 0, 0, 0.28));
+    part(g, L * 0.34, 0.12, W * 0.46, DARK, -0.22, 0.78, 0);
+    cyl(g, 0.028, 0.76, CHROME, L * 0.23, 1.06, 0, PI / 2, 0, 0);
+    part(g, 0.14, 0.16, 0.18, 0xfff0a3, L * 0.34, 0.90, 0);
+    if (st !== 'scooter') cyl(g, 0.05, 0.85, CHROME, -L * 0.24, 0.44, 0.18, 0, 0, PI / 2);
+    if (st === 'scooter') addBoxModule(g, 'sc_box', 0.42, 0.38, 0.42, CREAM, -L * 0.44, 0.86, 0, 0.05);
   } else if (s.heli) {
-    // --- SKY CHOPPER (Sculpted teardrop extruded cabin + skids + rotor cross) ---
-    [-0.88, 0.88].forEach(k => {
-      slab(g, 3.3, 0.12, 0.16, DARK, 0.2, 0.06, k, 0.02);
-      slab(g, 0.14, 0.56, 0.14, CHROME, -0.6, 0.16, k * 0.72);
-      slab(g, 0.14, 0.56, 0.14, CHROME, 0.88, 0.16, k * 0.72);
+    // --- SKY CHOPPER (Sculpted teardrop bubble fuselage + skids + rotor hub) ---
+    [-0.90, 0.90].forEach(k => {
+      cyl(g, 0.07, 3.3, DARK, 0.2, 0.10, k, 0, 0, PI / 2);
+      cyl(g, 0.055, 0.62, CHROME, -0.6, 0.36, k * 0.78, k * 0.35, 0, 0);
+      cyl(g, 0.055, 0.62, CHROME, 0.88, 0.36, k * 0.78, k * 0.35, 0, 0);
     });
-    const cabPts = [[-1.35, 0.68], [1.45, 0.68], [2.15, 1.08], [1.65, 1.88], [0.45, 2.24], [-1.15, 2.15], [-1.45, 1.48]];
-    const cabG = extrudeProfile('heli_cab', cabPts, 1.78, 0.16);
-    const cabM = new THREE.Mesh(cabG, bodyMat);
+    const cabPts = [[-1.40, 0.68], [1.40, 0.68], [2.18, 1.08], [1.68, 1.92], [0.42, 2.28], [-1.18, 2.15], [-1.52, 1.48]];
+    const cabM = new THREE.Mesh(extrudePts('hl_cab2', cabPts, 1.78, 0.18, 3), bodyMat);
     cabM.castShadow = true;
-    addHull(cabM, 1.04);
+    addSmoothHull(cabM, 0.045);
     g.add(cabM);
-    const glassPts = [[0.85, 1.02], [2.08, 1.08], [1.62, 1.82], [0.85, 1.85]];
-    const glG = extrudeProfile('heli_gl', glassPts, 1.62, 0.06);
-    const glM = new THREE.Mesh(glG, GLOSS_GLASS);
+    const glPts = [[0.80, 1.04], [2.12, 1.10], [1.64, 1.84], [0.80, 1.86]];
+    const glM = new THREE.Mesh(extrudePts('hl_gl2', glPts, 1.66, 0.08, 2), GLASS);
     g.add(glM);
-    slab(g, 3.05, 0.16, 1.82, 0xf9c74f, 0.20, 1.24, 0);
-    slab(g, 3.55, 0.36, 0.32, c, -2.55, 1.32, 0, 0.03, true);
-    const finG = extrudeProfile('heli_fin', [[-0.35, 0], [0.35, 0], [0.08, 1.15], [-0.45, 1.05]], 0.14, 0.03);
-    const finM = new THREE.Mesh(finG, TM.m('plain', 0xf9c74f));
-    finM.position.set(-4.12, 1.05, 0);
-    addHull(finM, [1.06, 1.05, 1.25]);
+    part(g, 3.05, 0.15, 1.84, 0xf9c74f, 0.18, 1.24, 0);
+    part(g, 3.55, 0.34, 0.30, bodyMat, -2.55, 1.32, 0, 0.03, true);
+    const finM = new THREE.Mesh(extrudePts('hl_fin2', [[-0.38, 0], [0.34, 0], [0.06, 1.22], [-0.48, 1.08]], 0.14, 0.03, 1), TM.m('plain', 0xf9c74f));
+    finM.position.set(-4.12, 1.02, 0);
+    addSmoothHull(finM, 0.025);
     g.add(finM);
-    slab(g, 0.22, 0.45, 0.22, DARK, 0.2, 2.22, 0);
-    slab(g, 7.2, 0.07, 0.26, DARK, 0.2, 2.66, 0);
-    slab(g, 0.26, 0.07, 7.2, DARK, 0.2, 2.66, 0);
-    slab(g, 0.10, 1.2, 0.12, DARK, -4.18, 1.25, 0.22);
+    cyl(g, 0.14, 0.48, DARK, 0.2, 2.40, 0);
+    part(g, 7.2, 0.06, 0.24, DARK, 0.2, 2.64, 0);
+    part(g, 0.24, 0.06, 7.2, DARK, 0.2, 2.64, 0);
+    part(g, 0.08, 1.15, 0.12, DARK, -4.18, 1.25, 0.20);
   } else {
-    // --- ALL 4-WHEEL VEHICLES (Beveled ExtrudeGeometry body + cabin + class-sized wheels) ---
-    const bPts = carProfilePoints(s, y0);
-    const bGeo = extrudeProfile(`body_${st}_${L}_${W}_${bh}`, bPts, W, 0.09);
+    // --- ALL 4-WHEEL VEHICLES (Carved wheel arches + smooth normal hull + framed cabin) ---
+    const bGeo = carBodyGeo(`cb2_${st}_${L}_${W}_${bh}_${ws.r}`, s, y0, ws);
     const bodyMesh = new THREE.Mesh(bGeo, bodyMat);
     bodyMesh.castShadow = true;
-    addHull(bodyMesh, [1.028, 1.045, 1.032]);
+    addSmoothHull(bodyMesh, 0.038);
     g.add(bodyMesh);
 
-    // Lower dark rocker skirt
-    slab(g, L * 0.96, 0.14, W + 0.04, DARK, 0, y0 - 0.02, 0);
+    // Subtle dark rocker panel trim between axles
+    const wx = L * 0.305;
+    const wbSpan = wx * 2 - ws.r * 2.22;
+    if (wbSpan > 0.4) part(g, wbSpan, 0.12, W + 0.03, RUB, 0, y0 - 0.01, 0);
 
-    // Sculpted chrome / dark push bumpers
+    // Integrated front/rear bumpers (beveled, snug against nose/tail!)
     const bmpMat = s.pol || st === 'swat' ? DARK : CHROME;
-    slab(g, 0.28, 0.26, W + 0.10, bmpMat, L / 2 + 0.05, y0 - 0.01, 0, 0.025);
-    slab(g, 0.24, 0.24, W + 0.08, bmpMat, -L / 2 - 0.04, y0 - 0.01, 0, 0.025);
+    addBoxModule(g, `bf_${W}`, 0.22, 0.24, W + 0.06, bmpMat, L / 2 + 0.04, y0, 0, 0.04);
+    addBoxModule(g, `br_${W}`, 0.20, 0.22, W + 0.06, bmpMat, -L / 2 - 0.03, y0, 0, 0.04);
 
-    // Grille + license plate
-    slab(g, 0.08, bh * 0.42, W * 0.54, DARK, L / 2 + 0.06, y0 + bh * 0.30, 0);
-    slab(g, 0.09, 0.06, W * 0.46, CHROME, L / 2 + 0.07, y0 + bh * 0.46, 0);
-    slab(g, 0.06, 0.20, 0.66, CREAM, -L / 2 - 0.06, y0 + bh * 0.32, 0);
+    // Front grille opening + chrome bar + rear license plate
+    part(g, 0.08, bh * 0.34, W * 0.50, DARK, L / 2 + 0.04, y0 + bh * 0.32, 0);
+    part(g, 0.09, 0.05, W * 0.44, CHROME, L / 2 + 0.05, y0 + bh * 0.46, 0);
+    part(g, 0.06, 0.18, 0.62, CREAM, -L / 2 - 0.05, y0 + bh * 0.30, 0);
 
-    // Headlights, beam cones, taillights, brake glow & side mirrors
+    // Headlights, beam cones, taillights, brake glow, exhaust & side mirrors
     const nightMats = getNightMats();
     const tailMeshes = [];
     const brakeMeshes = [];
+    const dualLamp = st === 'classic' || st === 'muscle' || st === 'rally';
     [-1, 1].forEach(k => {
-      slab(g, 0.12, 0.20, 0.42, nightMats.headlight, L / 2 + 0.05, y0 + bh * 0.56, k * W * 0.34);
-      const tail = slab(g, 0.12, 0.20, 0.42, nightMats.taillight, -L / 2 - 0.05, y0 + bh * 0.56, k * W * 0.34);
+      if (dualLamp) {
+        cyl(g, 0.11, 0.10, nightMats.headlight, L / 2 + 0.03, y0 + bh * 0.64, k * W * 0.34, 0, 0, PI / 2);
+        cyl(g, 0.09, 0.10, nightMats.headlight, L / 2 + 0.03, y0 + bh * 0.64, k * W * 0.22, 0, 0, PI / 2);
+      } else {
+        part(g, 0.10, 0.17, 0.42, nightMats.headlight, L / 2 + 0.04, y0 + bh * 0.56, k * W * 0.33);
+      }
+      const tail = part(g, 0.10, 0.17, 0.44, nightMats.taillight, -L / 2 - 0.04, y0 + bh * 0.56, k * W * 0.32);
       tailMeshes.push(tail);
       const beam = new THREE.Mesh(BEAM_GEO, nightMats.beam);
       beam.position.set(L / 2 + 3.25, 0.145, k * W * 0.34);
@@ -353,206 +529,184 @@ export function veh(t, x, z, h, col) {
       g.add(bGlow);
       brakeMeshes.push(bGlow);
       if (!s.van && st !== 'garbage') {
-        slab(g, 0.22, 0.12, 0.18, bodyMat, s.cx + s.cl / 2 - 0.12, y0 + bh + 0.08, k * (W / 2 + 0.10), 0.02);
+        part(g, 0.20, 0.11, 0.16, bodyMat, s.cx + s.cl / 2 - 0.10, y0 + bh + 0.06, k * (W / 2 + 0.08), 0.02);
+      }
+      // Chrome exhaust tip(s) tucked under rear bumper
+      if (st === 'super' || st === 'muscle' || st === 'driftcar' || st === 'rally' || k > 0) {
+        cyl(g, 0.055, 0.22, CHROME, -L / 2 - 0.08, y0 + 0.08, k * W * 0.26, 0, 0, PI / 2);
       }
     });
     g.userData.tailMeshes = tailMeshes;
     g.userData.brakeMeshes = brakeMeshes;
 
-    // Class-sized wheels + dark wheel wells
-    const wx = L * 0.31;
-    const wz = W / 2 - ws.w * 0.12;
+    // Class-specific alloy wheels (cleanly seated inside carved wheel arches!)
+    const wz = W / 2 - ws.w * 0.14;
+    if (st === 'monstercar') {
+      // Visible solid axles + lift struts for monster truck authenticity!
+      [-1, 1].forEach(f => cyl(g, 0.10, W * 0.92, DARK, f * wx, ws.y, 0, PI / 2, 0, 0));
+      part(g, L * 0.72, 0.24, W * 0.56, DARK, 0, ws.y - 0.04, 0);
+    }
     [-1, 1].forEach(f => {
       const wr = (f < 0 && (st === 'super' || st === 'muscle' || st === 'driftcar')) ? ws.r * 1.06 : ws.r;
-      [-1, 1].forEach(k => {
-        const well = new THREE.Mesh(UB, WELL);
-        well.scale.set(wr * 2.25, wr * 1.05, 0.16);
-        well.position.set(f * wx, ws.y + wr * 0.22, k * (W / 2 - 0.04));
-        well.castShadow = false;
-        g.add(well);
-        addWheel(g, f * wx, f < 0 ? wr : ws.y, k * wz, wr, ws.w, true);
-      });
+      [-1, 1].forEach(k => addWheel(g, f * wx, wr, k * wz, wr, ws.w));
     });
 
-    // Upper extruded cabin greenhouse (skip open-top styles)
-    const cabY = y0 + bh - 0.04;
+    // Upper sculpted cabin / cargo bodies
+    const cabY = y0 + bh - 0.03;
+    const roofMat = (s.pol || st === 'classic') ? CREAM : bodyMat;
+
     if (st === 'convertible') {
-      const wg = extrudeProfile('conv_ws', [[-0.08, 0], [0.42, 0], [-0.08, 0.62]], W * 0.86, 0.03);
-      const wsm = new THREE.Mesh(wg, GLOSS_GLASS);
-      wsm.position.set(s.cx + s.cl * 0.36, cabY, 0);
-      addHull(wsm, 1.05);
+      const wg = extrudePts('cv_ws2', [[-0.08, 0], [0.44, 0], [-0.08, 0.58]], W * 0.84, 0.03, 1);
+      const wsm = new THREE.Mesh(wg, GLASS);
+      wsm.position.set(s.cx + s.cl * 0.34, cabY, 0);
+      addSmoothHull(wsm, 0.025);
       g.add(wsm);
-      slab(g, 1.8, 0.18, W * 0.82, 0x262030, s.cx - 0.1, cabY - 0.04, 0);
-      slab(g, 0.52, 0.44, W * 0.76, CREAM, s.cx - 0.55, cabY, 0, 0.025);
-      slab(g, 0.34, 0.38, W * 0.76, CREAM, s.cx + 0.3, cabY, 0, 0.025);
-      slab(g, 0.14, 0.32, W * 0.76, CHROME, s.cx - 0.95, cabY + 0.1, 0);
+      part(g, 1.75, 0.16, W * 0.82, 0x262030, s.cx - 0.1, cabY - 0.04, 0);
+      part(g, 0.50, 0.44, W * 0.74, CREAM, s.cx - 0.55, cabY, 0, 0.02);
+      part(g, 0.32, 0.36, W * 0.74, CREAM, s.cx + 0.30, cabY, 0, 0.02);
+      cyl(g, 0.045, W * 0.76, CHROME, s.cx - 0.92, cabY + 0.34, 0, PI / 2, 0, 0);
     } else if (st === 'buggy') {
-      slab(g, 1.45, 0.32, W * 0.74, 0x25202e, -0.1, cabY - 0.04, 0);
-      slab(g, 0.42, 0.48, W * 0.70, 0xd64045, -0.55, cabY, 0, 0.025);
-      slab(g, 0.72, 0.46, 0.92, CHROME, -L / 2 + 0.35, cabY, 0, 0.025);
+      part(g, 1.45, 0.28, W * 0.74, 0x25202e, -0.1, cabY - 0.04, 0);
+      part(g, 0.42, 0.46, W * 0.68, 0xd64045, -0.52, cabY, 0, 0.02);
+      part(g, 0.72, 0.46, 0.88, CHROME, -L / 2 + 0.36, cabY, 0, 0.02);
       [-1, 1].forEach(k => {
-        slab(g, 0.12, 0.92, 0.12, DARK, 0.65, cabY, k * W * 0.38);
-        slab(g, 0.12, 1.02, 0.12, DARK, -0.80, cabY, k * W * 0.38);
-        slab(g, 1.58, 0.12, 0.12, DARK, -0.07, cabY + 0.90, k * W * 0.38);
+        cyl(g, 0.055, 0.92, DARK, 0.65, cabY + 0.44, k * W * 0.38);
+        cyl(g, 0.055, 1.00, DARK, -0.80, cabY + 0.48, k * W * 0.38);
+        cyl(g, 0.055, 1.56, DARK, -0.07, cabY + 0.92, k * W * 0.38, 0, 0, PI / 2);
       });
-      slab(g, 0.12, 0.12, W * 0.8, DARK, -0.80, cabY + 0.92, 0);
-      slab(g, 0.12, 0.12, W * 0.8, DARK, 0.65, cabY + 0.86, 0);
+      cyl(g, 0.055, W * 0.80, DARK, -0.80, cabY + 0.94, 0, PI / 2, 0, 0);
+      cyl(g, 0.055, W * 0.80, DARK, 0.65, cabY + 0.88, 0, PI / 2, 0, 0);
     } else if (st === 'frosty') {
-      const cPts = cabinProfilePoints(s, cabY);
-      const cm = new THREE.Mesh(extrudeProfile(`cab_${st}`, cPts, W * 0.94, 0.08), CREAM);
-      cm.castShadow = true; addHull(cm, [1.03, 1.05, 1.035]); g.add(cm);
-      slab(g, s.cl + 0.04, 0.16, W * 0.98, 0xff8fb1, s.cx, cabY + s.ch * 0.18, 0);
-      slab(g, 0.16, s.ch * 0.56, W * 0.84, DARK_GLASS, s.cx + s.cl / 2 + 0.05, cabY + 0.32, 0);
+      addBoxModule(g, 'fr_box', s.cl, s.ch, W * 0.94, CREAM, s.cx, cabY, 0, 0.08);
+      part(g, s.cl + 0.04, 0.16, W * 0.98, 0xff8fb1, s.cx, cabY + s.ch * 0.16, 0);
+      part(g, 0.18, s.ch * 0.48, W * 0.82, GLASS, s.cx + s.cl / 2 + 0.03, cabY + 0.36, 0);
       const cn = new THREE.Mesh(CONE, TM.m('plain', 0xf9d29a));
       const sc = new THREE.Mesh(SC, TM.m('plain', 0xff8fb1));
       cn.rotation.z = PI;
       cn.position.set(s.cx + 0.7, cabY + s.ch + 0.78, 0);
       sc.position.set(s.cx + 0.7, cabY + s.ch + 1.48, 0);
-      addHull(cn, 1.08); addHull(sc, 1.08);
+      addSmoothHull(cn, 0.035); addSmoothHull(sc, 0.035);
       g.add(cn, sc);
-      [[1, 0], [-1, PI]].forEach(q => {
-        g.add(sign('ICE CREAM', '#d62828', '#f4efe6', 2.4, 0.65, s.cx - 0.35, cabY + s.ch * 0.66, q[0] * (W / 2 + 0.03), q[1]));
-      });
+      [[1, 0], [-1, PI]].forEach(q => g.add(sign('ICE CREAM', '#d62828', '#f4efe6', 2.4, 0.65, s.cx - 0.35, cabY + s.ch * 0.64, q[0] * (W / 2 + 0.03), q[1])));
     } else if (st === 'ambulance') {
-      const cm = new THREE.Mesh(extrudeProfile(`cab_${st}`, cabinProfilePoints(s, cabY), W * 0.94, 0.08), CREAM);
-      cm.castShadow = true; addHull(cm, [1.03, 1.045, 1.03]); g.add(cm);
-      slab(g, s.cl + 0.04, 0.22, W * 0.98, 0xd62828, s.cx, cabY + 0.16, 0);
-      slab(g, 0.18, s.ch * 0.50, W * 0.84, DARK_GLASS, s.cx + s.cl / 2 + 0.04, cabY + 0.28, 0);
+      addBoxModule(g, 'am_box', s.cl, s.ch, W * 0.94, CREAM, s.cx, cabY, 0, 0.08);
+      part(g, s.cl + 0.04, 0.22, W * 0.98, 0xd62828, s.cx, cabY + 0.16, 0);
+      part(g, 0.18, s.ch * 0.48, W * 0.82, GLASS, s.cx + s.cl / 2 + 0.03, cabY + 0.34, 0);
       [-1, 1].forEach(k => {
-        slab(g, 0.55, 0.18, 0.06, 0xd62828, s.cx - 0.5, cabY + 0.82, k * (W / 2 + 0.02));
-        slab(g, 0.18, 0.55, 0.06, 0xd62828, s.cx - 0.5, cabY + 0.64, k * (W / 2 + 0.02));
+        part(g, 0.56, 0.18, 0.05, 0xd62828, s.cx - 0.5, cabY + 0.82, k * (W / 2 + 0.02));
+        part(g, 0.18, 0.56, 0.05, 0xd62828, s.cx - 0.5, cabY + 0.64, k * (W / 2 + 0.02));
       });
-      slab(g, 0.34, 0.20, 0.72, 0xd62828, s.cx + 1.25, cabY + s.ch + 0.06, 0.40);
-      slab(g, 0.34, 0.20, 0.72, 0x2a6fdb, s.cx + 1.25, cabY + s.ch + 0.06, -0.40);
+      part(g, 0.34, 0.18, 0.72, 0xd62828, s.cx + 1.25, cabY + s.ch + 0.06, 0.40);
+      part(g, 0.34, 0.18, 0.72, 0x2a6fdb, s.cx + 1.25, cabY + s.ch + 0.06, -0.40);
     } else if (st === 'firetruck') {
-      const cm = new THREE.Mesh(extrudeProfile(`cab_${st}`, cabinProfilePoints(s, cabY), W * 0.94, 0.08), TM.m('plain', 0xd62828));
-      cm.castShadow = true; addHull(cm, [1.03, 1.05, 1.03]); g.add(cm);
-      slab(g, 0.18, s.ch * 0.52, W * 0.84, DARK_GLASS, s.cx + s.cl / 2 + 0.04, cabY + 0.28, 0);
-      slab(g, 4.8, 1.52, W * 0.96, 0xb81d1d, -1.0, cabY - 0.02, 0, 0.035, true);
-      slab(g, 4.84, 0.18, W * 1.00, CREAM, -1.0, cabY + 0.56, 0);
-      slab(g, 4.4, 0.14, 0.70, CHROME, -0.95, cabY + 1.50, 0);
-      slab(g, 0.36, 0.20, 0.95, 0xff4d4d, s.cx + 0.2, cabY + s.ch + 0.06, 0);
+      addGreenhouse(g, s, cabY, bodyMat, bodyMat, { upright: true, wScale: 0.90 });
+      addBoxModule(g, 'ft_box', 4.8, 1.54, W * 0.94, 0xb81d1d, -1.0, cabY - 0.01, 0, 0.08);
+      part(g, 4.84, 0.18, W * 0.98, CREAM, -1.0, cabY + 0.54, 0);
+      part(g, 4.4, 0.14, 0.68, CHROME, -0.95, cabY + 1.52, 0);
+      part(g, 0.34, 0.20, 0.92, 0xff4d4d, s.cx + 0.2, cabY + s.ch + 0.08, 0);
     } else if (st === 'swat') {
-      const cm = new THREE.Mesh(extrudeProfile(`cab_${st}`, cabinProfilePoints(s, cabY), W * 0.96, 0.08), TM.m('plain', 0x2b3240));
-      cm.castShadow = true; addHull(cm, [1.03, 1.05, 1.03]); g.add(cm);
-      slab(g, 0.18, 0.44, W * 0.80, DARK_GLASS, s.cx + s.cl / 2 + 0.05, cabY + 0.38, 0);
-      slab(g, 0.85, 0.18, 0.85, 0x181c24, -0.4, cabY + s.ch + 0.06, 0);
-      slab(g, 0.36, 0.18, 0.70, 0x2a6fdb, s.cx + 1.2, cabY + s.ch + 0.06, 0);
+      addBoxModule(g, 'sw_box', s.cl, s.ch, W * 0.96, 0x2b3240, s.cx, cabY, 0, 0.08);
+      part(g, 0.18, 0.42, W * 0.80, GLASS, s.cx + s.cl / 2 + 0.04, cabY + 0.38, 0);
+      part(g, 0.82, 0.16, 0.82, 0x181c24, -0.4, cabY + s.ch + 0.05, 0);
+      part(g, 0.34, 0.18, 0.70, 0x2a6fdb, s.cx + 1.2, cabY + s.ch + 0.05, 0);
     } else if (st === 'schoolbus') {
-      const cm = new THREE.Mesh(extrudeProfile(`cab_${st}`, cabinProfilePoints(s, cabY), W * 0.94, 0.08), TM.m('plain', 0xf9c74f));
-      cm.castShadow = true; addHull(cm, [1.02, 1.045, 1.03]); g.add(cm);
-      slab(g, s.cl * 0.86, 0.52, W * 0.98, DARK_GLASS, s.cx - 0.15, cabY + 0.36, 0);
-      slab(g, s.cl * 0.98, 0.14, W * 0.99, DARK, s.cx, cabY - 0.02, 0);
-    } else if (st === 'garbage') {
-      const cm = new THREE.Mesh(extrudeProfile(`cab_${st}`, cabinProfilePoints(s, cabY), W * 0.90, 0.08), CREAM);
-      cm.castShadow = true; addHull(cm, [1.04, 1.05, 1.04]); g.add(cm);
-      slab(g, 0.18, s.ch * 0.55, W * 0.82, DARK_GLASS, s.cx + s.cl / 2 + 0.04, cabY + 0.28, 0);
-      slab(g, 3.7, 1.82, W * 0.96, 0x2e8b4a, -1.0, cabY - 0.04, 0, 0.04, true);
-      slab(g, 0.52, 1.32, W * 0.90, 0x252a33, -2.9, cabY + 0.06, 0, 0.03);
-      [[1, 0], [-1, PI]].forEach(q => {
-        g.add(sign('SANITATION', '#f4efe6', '#2e8b4a', 2.6, 0.65, -0.9, cabY + 0.92, q[0] * (W / 2 + 0.02), q[1]));
-      });
-    } else if (st === 'van' || st === 'panelvan') {
-      const cm = new THREE.Mesh(extrudeProfile(`cab_${st}`, cabinProfilePoints(s, cabY), W * 0.94, 0.08), bodyMat);
-      cm.castShadow = true; addHull(cm, [1.03, 1.045, 1.03]); g.add(cm);
-      slab(g, 0.20, s.ch * 0.52, W * 0.84, DARK_GLASS, s.cx + s.cl / 2 + 0.05, cabY + 0.30, 0);
-      [-1, 1].forEach(k => slab(g, 1.05, 0.50, 0.06, DARK_GLASS, s.cx + 1.15, cabY + 0.48, k * (W / 2 - 0.02)));
-      if (st === 'panelvan') {
-        slab(g, s.cl * 0.96, 0.14, W * 0.98, CREAM, s.cx, y0 + bh * 0.45, 0);
-        slab(g, 2.8, 0.10, 0.50, 0xff6b8b, s.cx - 0.1, cabY + s.ch + 0.08, -0.36, 0.02);
-        slab(g, 2.6, 0.10, 0.46, 0xffcf33, s.cx - 0.05, cabY + s.ch + 0.08, 0.36, 0.02);
+      addBoxModule(g, 'sb_box', s.cl, s.ch, W * 0.94, 0xf9c74f, s.cx, cabY, 0, 0.08);
+      part(g, s.cl * 0.86, 0.50, W * 0.98, GLASS, s.cx - 0.15, cabY + 0.38, 0);
+      part(g, s.cl * 0.98, 0.13, W * 0.99, DARK, s.cx, cabY + 0.04, 0);
+      for (let i = -3; i <= 2; i++) {
+        [-1, 1].forEach(k => part(g, 0.10, 0.52, 0.06, 0xf9c74f, s.cx + i * 0.98, cabY + 0.37, k * (W / 2 + 0.01)));
       }
+    } else if (st === 'garbage') {
+      addGreenhouse(g, s, cabY, CREAM, CREAM, { upright: true, wScale: 0.86 });
+      addBoxModule(g, 'gb_box', 3.7, 1.82, W * 0.96, 0x2e8b4a, -1.0, cabY - 0.02, 0, 0.09);
+      addBoxModule(g, 'gb_hop', 0.52, 1.32, W * 0.90, 0x252a33, -2.9, cabY + 0.06, 0, 0.05);
+      [[1, 0], [-1, PI]].forEach(q => g.add(sign('SANITATION', '#f4efe6', '#2e8b4a', 2.6, 0.65, -0.9, cabY + 0.92, q[0] * (W / 2 + 0.02), q[1])));
+    } else if (st === 'van' || st === 'panelvan') {
+      addBoxModule(g, `vn_${st}`, s.cl, s.ch, W * 0.94, bodyMat, s.cx, cabY, 0, 0.09);
+      part(g, 0.18, s.ch * 0.48, W * 0.82, GLASS, s.cx + s.cl / 2 + 0.03, cabY + 0.34, 0);
+      [-1, 1].forEach(k => part(g, 1.05, 0.48, 0.06, GLASS, s.cx + 1.15, cabY + 0.46, k * (W / 2 - 0.02)));
+      if (st === 'panelvan') {
+        part(g, s.cl * 0.96, 0.14, W * 0.98, CREAM, s.cx, y0 + bh * 0.45, 0);
+        part(g, 2.8, 0.10, 0.48, 0xff6b8b, s.cx - 0.1, cabY + s.ch + 0.08, -0.36, 0.02);
+        part(g, 2.6, 0.10, 0.46, 0xffcf33, s.cx - 0.05, cabY + s.ch + 0.08, 0.36, 0.02);
+      }
+    } else if (st === 'golfcart') {
+      [-1, 1].forEach(k => {
+        cyl(g, 0.04, 1.04, CHROME, 0.68, cabY + 0.52, k * W * 0.40);
+        cyl(g, 0.04, 1.04, CHROME, -0.74, cabY + 0.52, k * W * 0.40);
+      });
+      part(g, 0.72, 0.38, W * 0.74, CREAM, -0.18, cabY + 0.04, 0, 0.02);
+      addBoxModule(g, 'gc_roof', 2.02, 0.12, W * 0.94, 0x2fb5a8, -0.05, cabY + 1.02, 0, 0.03);
     } else {
-      // Sculpted extruded sedan/coupe/muscle/super/SUV/pickup/police/etc. greenhouse + roof cap
-      const cPts = cabinProfilePoints(s, cabY);
-      const cGeo = extrudeProfile(`cab_${st}_${L}_${W}_${s.ch}`, cPts, W * 0.88, 0.06);
-      const cabM = new THREE.Mesh(cGeo, DARK_GLASS);
-      cabM.castShadow = true;
-      addHull(cabM, [1.032, 1.05, 1.038]);
-      g.add(cabM);
+      // Sculpted painted greenhouse (sedan, coupe, muscle, super, taxi, police, suv, pickup, wagon, etc.)
+      const gh = addGreenhouse(g, s, cabY, bodyMat, roofMat, {
+        upright: st === 'pickup' || st === 'towtruck' || st === 'flatbed' || st === 'dumptruck'
+      });
 
-      // Painted roof cap matching body (cream on KLPD & classic)
-      const roofCol = (s.pol || st === 'classic') ? CREAM : bodyMat;
-      const rw = (st === 'hatch' || st === 'wagon' || st === 'suv' || st === 'minivan' || st === 'compact' || st === 'rally') ? s.cl * 0.96 : s.cl * 0.84;
-      slab(g, rw, 0.14, W * 0.90, roofCol, s.cx, cabY + s.ch - 0.02, 0, 0.025);
-
-      // Center B-pillars
-      [-1, 1].forEach(k => slab(g, 0.16, s.ch * 0.94, 0.07, DARK, s.cx, cabY, k * (W * 0.44)));
-
-      // Style-specific hero details
       if (st === 'pickup') {
-        slab(g, 1.85, 0.48, W * 0.92, 0x4f3524, -1.52, cabY - 0.04, 0, 0.025);
-        [-1, 1].forEach(k => slab(g, 1.85, 0.22, 0.10, CHROME, -1.52, cabY + 0.44, k * W * 0.45));
+        part(g, 1.85, 0.46, W * 0.92, 0x4f3524, -1.52, cabY - 0.04, 0, 0.02);
+        [-1, 1].forEach(k => part(g, 1.85, 0.20, 0.09, CHROME, -1.52, cabY + 0.42, k * W * 0.45));
       } else if (st === 'suv') {
-        [-1, 1].forEach(k => slab(g, s.cl * 0.72, 0.12, 0.10, DARK, s.cx, cabY + s.ch + 0.10, k * W * 0.34));
-        slab(g, 0.26, 0.64, 0.64, DARK, -L / 2 - 0.10, y0 + 0.30, 0, 0.025);
+        [-1, 1].forEach(k => cyl(g, 0.05, s.cl * 0.72, DARK, s.cx, gh.topY + 0.08, k * W * 0.34, 0, 0, PI / 2));
+        cyl(g, 0.32, 0.26, DARK, -L / 2 - 0.10, y0 + bh * 0.56, 0, 0, 0, PI / 2);
       } else if (st === 'super') {
-        slab(g, 0.56, 0.09, W * 0.96, DARK, -L / 2 + 0.26, cabY + 0.42, 0, 0.02);
-        [-1, 1].forEach(k => slab(g, 0.14, 0.42, 0.12, DARK, -L / 2 + 0.26, cabY, k * W * 0.3));
-        slab(g, L * 0.88, 0.05, 0.34, DARK, 0, cabY + 0.03, 0);
+        part(g, 0.56, 0.08, W * 0.98, DARK, -L / 2 + 0.24, cabY + 0.42, 0, 0.02);
+        [-1, 1].forEach(k => part(g, 0.14, 0.42, 0.12, DARK, -L / 2 + 0.24, cabY, k * W * 0.32));
+        part(g, L * 0.88, 0.04, 0.32, DARK, 0, cabY + 0.04, 0);
       } else if (st === 'muscle') {
-        [-0.22, 0.22].forEach(oz => slab(g, L * 0.90, 0.04, 0.20, CREAM, 0, cabY + 0.03, oz));
-        slab(g, 0.82, 0.16, 0.50, DARK, L * 0.22, cabY + 0.04, 0, 0.02);
-        slab(g, 0.24, 0.20, W * 0.92, DARK, -L / 2 + 0.16, cabY + 0.04, 0, 0.02);
+        [-0.22, 0.22].forEach(oz => part(g, L * 0.90, 0.04, 0.19, CREAM, 0, cabY + 0.03, oz));
+        addBoxModule(g, 'm_scoop', 0.84, 0.18, 0.52, DARK, L * 0.20, cabY + 0.02, 0, 0.03);
+        part(g, 0.24, 0.19, W * 0.94, DARK, -L / 2 + 0.16, cabY + 0.04, 0, 0.02);
       } else if (st === 'taxi') {
-        slab(g, L * 0.94, 0.12, W + 0.05, DARK, 0, y0 + bh * 0.72, 0);
-        slab(g, 0.54, 0.26, 0.82, 0xfff0a3, s.cx, cabY + s.ch + 0.10, 0, 0.02);
+        part(g, L * 0.92, 0.10, W + 0.04, DARK, 0, y0 + bh * 0.70, 0);
+        addBoxModule(g, 'tx_sgn', 0.52, 0.26, 0.80, 0xfff0a3, s.cx, gh.topY, 0, 0.03);
       } else if (st === 'coupe') {
-        slab(g, 0.24, 0.14, W * 0.86, DARK, -L / 2 + 0.18, cabY + 0.04, 0, 0.02);
+        part(g, 0.24, 0.14, W * 0.86, DARK, -L / 2 + 0.18, cabY + 0.04, 0, 0.02);
       } else if (st === 'police') {
-        slab(g, L * 0.44, bh * 0.84, W + 0.04, CREAM, 0, y0 + 0.06, 0);
-        slab(g, 0.34, 0.20, 0.70, 0xd62828, s.cx, cabY + s.ch + 0.10, 0.40);
-        slab(g, 0.34, 0.20, 0.70, 0x2a6fdb, s.cx, cabY + s.ch + 0.10, -0.40);
-        slab(g, 0.24, 0.50, W * 0.78, CHROME, L / 2 + 0.24, y0, 0, 0.02);
+        part(g, L * 0.44, bh * 0.82, W + 0.04, CREAM, 0, y0 + 0.08, 0);
+        part(g, 0.34, 0.18, 0.68, 0xd62828, s.cx, gh.topY, 0.38);
+        part(g, 0.34, 0.18, 0.68, 0x2a6fdb, s.cx, gh.topY, -0.38);
+        part(g, 0.22, 0.48, W * 0.78, CHROME, L / 2 + 0.22, y0, 0, 0.02);
       } else if (st === 'hatch') {
-        slab(g, 0.28, 0.12, W * 0.88, DARK, -L / 2 + 0.3, cabY + s.ch + 0.06, 0, 0.02);
+        part(g, 0.28, 0.10, W * 0.88, DARK, -L / 2 + 0.30, gh.topY - 0.02, 0, 0.02);
       } else if (st === 'wagon') {
         [-1, 1].forEach(k => {
-          slab(g, L * 0.76, bh * 0.48, 0.06, 0x9c6638, -0.15, y0 + 0.20, k * (W / 2 + 0.02));
-          slab(g, s.cl * 0.74, 0.10, 0.09, CHROME, s.cx, cabY + s.ch + 0.10, k * W * 0.34);
+          part(g, L * 0.76, bh * 0.48, 0.06, 0x9c6638, -0.15, y0 + 0.22, k * (W / 2 + 0.02));
+          cyl(g, 0.045, s.cl * 0.72, CHROME, s.cx, gh.topY + 0.08, k * W * 0.34, 0, 0, PI / 2);
         });
       } else if (st === 'lowrider') {
-        slab(g, L * 0.94, 0.10, W + 0.05, 0xf9c74f, 0, y0 + bh * 0.65, 0);
-      } else if (st === 'limo') {
-        [-1, 1].forEach(k => {
-          slab(g, 0.22, s.ch * 0.94, 0.09, DARK, s.cx - 1.25, cabY, k * (W * 0.44));
-          slab(g, 0.22, s.ch * 0.94, 0.09, DARK, s.cx + 1.15, cabY, k * (W * 0.44));
-          slab(g, L * 0.94, 0.08, 0.06, CHROME, 0, y0 + bh * 0.68, k * (W / 2 + 0.02));
-        });
+        part(g, L * 0.92, 0.09, W + 0.04, 0xf9c74f, 0, y0 + bh * 0.66, 0);
       } else if (st === 'classic') {
         [-1, 1].forEach(k => {
-          slab(g, 1.12, 0.34, 0.16, bodyMat, -L / 2 + 0.60, cabY, k * (W / 2 - 0.10), 0.02);
-          slab(g, 0.16, 0.12, 0.16, CHROME, -L / 2 + 0.08, cabY + 0.28, k * (W / 2 - 0.10));
+          const fin = new THREE.Mesh(extrudePts('cl_fin', [[-0.6, 0], [0.55, 0], [-0.55, 0.42]], 0.14, 0.02, 1), bodyMat);
+          fin.position.set(-L / 2 + 0.58, cabY, k * (W / 2 - 0.10));
+          addSmoothHull(fin, 0.02);
+          g.add(fin);
         });
       } else if (st === 'towtruck') {
-        const boom = slab(g, 2.5, 0.22, 0.26, 0x2a2836, -1.4, cabY + 0.85, 0, 0.025);
+        const boom = part(g, 2.5, 0.20, 0.24, 0x2a2836, -1.4, cabY + 0.82, 0, 0.02);
         boom.rotation.z = -0.45;
-        slab(g, 2.0, 0.26, W * 0.92, 0x3b3847, -1.55, cabY - 0.02, 0, 0.025);
-        slab(g, 0.32, 0.18, 0.86, 0xffbe2e, s.cx, cabY + s.ch + 0.10, 0);
+        part(g, 2.0, 0.24, W * 0.92, 0x3b3847, -1.55, cabY - 0.02, 0, 0.02);
+        part(g, 0.30, 0.18, 0.82, 0xffbe2e, s.cx, gh.topY, 0);
       } else if (st === 'dumptruck') {
-        slab(g, 3.85, 1.44, W * 0.96, 0xd4a63f, -1.05, cabY - 0.02, 0, 0.04, true);
-        slab(g, 3.92, 0.14, W * 1.00, 0x8f6c1e, -1.05, cabY + 1.38, 0);
+        addBoxModule(g, 'dm_box', 3.85, 1.44, W * 0.94, 0xd4a63f, -1.05, cabY - 0.01, 0, 0.07);
+        part(g, 3.92, 0.14, W * 1.00, 0x8f6c1e, -1.05, cabY + 1.38, 0);
       } else if (st === 'flatbed') {
-        slab(g, 4.4, 0.24, W * 0.96, 0x8a6034, -1.05, cabY - 0.02, 0, 0.03);
-        slab(g, 1.15, 0.92, 1.25, 0xc29864, -0.45, cabY + 0.20, 0, 0.025);
-        slab(g, 0.92, 0.70, 0.92, 0xe4572e, -2.0, cabY + 0.20, 0.3, 0.025);
+        part(g, 4.4, 0.22, W * 0.94, 0x8a6034, -1.05, cabY - 0.02, 0, 0.03);
+        addBoxModule(g, 'fb_cr1', 1.15, 0.90, 1.25, 0xc29864, -0.45, cabY + 0.20, 0, 0.04);
+        addBoxModule(g, 'fb_cr2', 0.90, 0.68, 0.90, 0xe4572e, -2.0, cabY + 0.20, 0.3, 0.04);
       } else if (st === 'rally') {
-        slab(g, 0.62, 0.18, 0.40, 0xf9c74f, s.cx, cabY + s.ch + 0.08, 0, 0.02);
-        slab(g, 0.44, 0.12, W * 0.96, 0xf9c74f, -L / 2 + 0.24, cabY + 0.46, 0, 0.02);
-        [-0.36, 0.36].forEach(oz => slab(g, 0.16, 0.22, 0.22, 0xfff0a3, L / 2 + 0.06, cabY + 0.05, oz));
+        part(g, 0.60, 0.16, 0.38, 0xf9c74f, s.cx, gh.topY, 0, 0.02);
+        part(g, 0.44, 0.10, W * 0.96, 0xf9c74f, -L / 2 + 0.24, cabY + 0.46, 0, 0.02);
+        [-0.36, 0.36].forEach(oz => cyl(g, 0.11, 0.12, 0xfff0a3, L / 2 + 0.05, cabY + 0.12, oz, 0, 0, PI / 2));
       } else if (st === 'driftcar') {
-        slab(g, 0.48, 0.09, W * 1.06, DARK, -L / 2 + 0.20, cabY + 0.56, 0, 0.02);
-        [-1, 1].forEach(k => slab(g, 0.12, 0.54, 0.10, DARK, -L / 2 + 0.20, cabY, k * W * 0.38));
+        part(g, 0.48, 0.08, W * 1.08, DARK, -L / 2 + 0.20, cabY + 0.56, 0, 0.02);
+        [-1, 1].forEach(k => part(g, 0.12, 0.54, 0.10, DARK, -L / 2 + 0.20, cabY, k * W * 0.38));
       } else if (st === 'monstercar') {
-        slab(g, 1.85, 0.54, W * 0.90, 0x2e6e1c, -1.52, cabY - 0.02, 0, 0.03);
-        [-1, 1].forEach(k => slab(g, 0.14, 0.84, 0.14, DARK, -0.58, cabY + 0.2, k * W * 0.36));
-        slab(g, 0.14, 0.14, W * 0.78, DARK, -0.58, cabY + 1.02, 0);
-      } else if (st === 'golfcart') {
-        [-1, 1].forEach(k => {
-          slab(g, 0.08, 1.04, 0.08, CHROME, 0.70, cabY, k * (W * 0.4));
-          slab(g, 0.08, 1.04, 0.08, CHROME, -0.76, cabY, k * (W * 0.4));
-        });
-        slab(g, 2.02, 0.12, W * 0.94, 0x2fb5a8, -0.05, cabY + 1.04, 0, 0.02);
+        part(g, 1.85, 0.52, W * 0.90, 0x2e6e1c, -1.52, cabY - 0.02, 0, 0.03);
+        [-1, 1].forEach(k => cyl(g, 0.06, 0.86, DARK, -0.58, cabY + 0.62, k * W * 0.36));
+        cyl(g, 0.06, W * 0.78, DARK, -0.58, cabY + 1.02, 0, PI / 2, 0, 0);
+        [-0.36, -0.12, 0.12, 0.36].forEach(oz => cyl(g, 0.09, 0.12, 0xfff0a3, -0.52, cabY + 1.12, oz, 0, 0, PI / 2));
       }
     }
   }
