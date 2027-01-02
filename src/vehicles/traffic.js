@@ -17,7 +17,7 @@ const SKIN_TONES = [0xe0a878, 0xc68652, 0xf2c9a5, 0x8d5524];
 const SHIRT_COLS = [0x2a6fdb, 0xe4572e, 0xf9c74f, 0x1fb5a8, 0xff8fb1, 0xf4efe6, 0x7e4bc4];
 
 function attachDriver(v) {
-  if (v.s.boat || v.s.heli) return null;
+  if (v.s.boat || v.s.heli || v.s.plane) return null;
   const g = new THREE.Group();
   const shirt = pick(SHIRT_COLS);
   const skin = pick(SKIN_TONES);

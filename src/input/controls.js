@@ -13,12 +13,13 @@ export const Pad = {
   gas: false,
   rev: false,
   brk: false,
+  fire: false,
   connected: false,
   read() {
     const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
     const l = pads[0];
     this.x = this.y = 0;
-    this.run = this.gas = this.rev = this.brk = false;
+    this.run = this.gas = this.rev = this.brk = this.fire = false;
     this.connected = !!l;
     if (!l) return;
 
@@ -33,8 +34,9 @@ export const Pad = {
     this.x = Math.max(-1, Math.min(1, sx));
     this.y = Math.max(-1, Math.min(1, sy));
 
-    // Analog triggers (RT=7 gas, LT=6 reverse)
+    // Analog triggers (RT=7 gas/fire, LT=6 reverse)
     this.gas = bv(7) > 0.2;
+    this.fire = bv(7) > 0.2;
     this.rev = bv(6) > 0.2;
     if (this.gas && this.y < 0.4) this.y = 1;
     if (this.rev && this.y > -0.4) this.y = -1;
@@ -93,21 +95,32 @@ export const Controls = {
     hud.classList.toggle('swap', !!d.swapSides);
 
     const joy = $('joy'), dpad = $('dpad'), steer = $('steer');
+    const inVeh = this.mode === 'drive' || this.mode === 'air';
     if (joy && dpad && steer) {
-      if (this.mode === 'drive' && d.driveMode === 'arrows') {
+      if (inVeh && d.driveMode === 'arrows') {
         joy.style.display = 'none';
+        joy.classList.remove('wheel');
         dpad.style.display = 'none';
         steer.style.display = 'flex';
+      } else if (inVeh) {
+        dpad.style.display = 'none';
+        steer.style.display = 'none';
+        joy.style.display = 'block';
+        joy.classList.add('wheel');
       } else if (d.moveMode === 'dpad') {
         joy.style.display = 'none';
+        joy.classList.remove('wheel');
         steer.style.display = 'none';
         dpad.style.display = 'grid';
       } else {
         dpad.style.display = 'none';
         steer.style.display = 'none';
         joy.style.display = 'block';
+        joy.classList.remove('wheel');
       }
     }
+
+    this.syncContext();
 
     const mm = $('mm');
     if (mm) mm.style.display = d.showMm ? 'block' : 'none';
@@ -115,6 +128,48 @@ export const Controls = {
     if (fps) fps.style.display = d.showFps ? 'block' : 'none';
     const hint = $('hint');
     if (hint && !d.showHints) hint.style.display = 'none';
+  },
+  syncContext() {
+    const w = Weapons.current();
+    const onFoot = this.mode === 'walk';
+    const inDrive = this.mode === 'drive';
+    const inAir = this.mode === 'air';
+    const armedGun = onFoot && Boolean(w && !w.melee);
+    const apad = $('aimpad');
+    const fire = $('fire');
+    const run = $('run');
+    const gas = $('gas');
+    const rev = $('rev');
+    const drift = $('drift');
+    const airUp = $('air-up');
+    const airDn = $('air-down');
+    const airLand = $('air-land');
+    const airCol = $('air-col');
+
+    if (apad) {
+      apad.style.display = armedGun ? '' : 'none';
+      if (!armedGun) {
+        apad.classList.remove('on', 'firing');
+        Aim.setTouchAim(0, 0, false);
+      }
+    }
+    if (fire) {
+      fire.style.display = onFoot ? '' : 'none';
+      if (onFoot) {
+        const lbl = armedGun ? 'SHOOT' : (w && w.id === 'bat' ? 'SWING' : 'PUNCH');
+        if (fire.textContent !== lbl) fire.textContent = lbl;
+        fire.classList.toggle('act-punch', !armedGun);
+        fire.setAttribute('aria-label', armedGun ? 'Shoot Weapon' : 'Melee Attack');
+      }
+    }
+    if (run) run.style.display = onFoot ? '' : 'none';
+    if (gas) gas.style.display = (inDrive || inAir) ? '' : 'none';
+    if (rev) rev.style.display = (inDrive || inAir) ? '' : 'none';
+    if (drift) drift.style.display = inDrive ? '' : 'none';
+    if (airCol) airCol.style.display = inAir ? 'flex' : 'none';
+    if (airUp) airUp.style.display = inAir ? '' : 'none';
+    if (airDn) airDn.style.display = inAir ? '' : 'none';
+    if (airLand) airLand.style.display = inAir ? '' : 'none';
   },
   set(m) {
     this.mode = m;

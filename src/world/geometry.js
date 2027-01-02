@@ -74,6 +74,7 @@ export function inWalk(x, z, mh) {
 const MAX_WX = (KEY_LENTO.island.oceanW || 1120) / 2 - 20;
 const MAX_WZ = (KEY_LENTO.island.oceanD || 760) / 2 - 20;
 
+export const oceanBounds = () => ({ w: KEY_LENTO.island.oceanW || 1120, d: KEY_LENTO.island.oceanD || 760 });
 export const drivable = (x, z) => land(x, z) || inWalk(x, z, 0.2);
 export const water = (x, z) => !land(x, z) && Math.abs(x) < MAX_WX && Math.abs(z) < MAX_WZ && !inWalk(x, z, 9);
 
@@ -86,3 +87,47 @@ export function walkable(x, z) {
   }
   return false;
 }
+
+const ROAD_DATA = KEY_LENTO.roads || {};
+const HWY_CFG = ROAD_DATA.highway || {};
+const CROSS_STREETS = ROAD_DATA.crossStreets || [];
+const COASTAL_ROADS = ROAD_DATA.coastalRoads || [];
+const BRIDGES = ROAD_DATA.bridges || [];
+const PAVED_LOTS = (() => {
+  const lm = KEY_LENTO.landmarks || {};
+  const lots = [];
+  for (const k of ['diner', 'gas', 'mall', 'police', 'bar', 'downtown']) {
+    if (lm[k] && lm[k].lot) lots.push(lm[k].lot);
+  }
+  return lots;
+})();
+
+export function surfaceAt(x, z) {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return 'asphalt';
+  if (elev(x, z) > 0.22) return 'wood';
+  const hz = typeof HWY_CFG.curveZ === 'function' ? HWY_CFG.curveZ(x) : (HWY_CFG.z || 0);
+  if (x >= (HWY_CFG.xMin ?? -292) - 2 && x <= (HWY_CFG.xMax ?? 292) + 2 && Math.abs(z - hz) <= (HWY_CFG.width || 18) * 0.5 + 2.6) {
+    return 'asphalt';
+  }
+  for (let i = 0; i < BRIDGES.length; i++) {
+    const b = BRIDGES[i];
+    if (Math.abs(x - b.x) <= b.length * 0.5 + 1 && Math.abs(z - b.z) <= b.width * 0.5 + 1) return 'asphalt';
+  }
+  for (let i = 0; i < CROSS_STREETS.length; i++) {
+    const cs = CROSS_STREETS[i];
+    if (Math.abs(x - cs.x) <= cs.width * 0.5 + 2.2 && Math.abs(z - cs.z) <= cs.length * 0.5 + 1) return 'asphalt';
+  }
+  for (let i = 0; i < COASTAL_ROADS.length; i++) {
+    const cr = COASTAL_ROADS[i];
+    if (Math.abs(x - cr.x) <= cr.length * 0.5 + 1 && Math.abs(z - cr.z) <= cr.width * 0.5 + 1.8) return 'asphalt';
+  }
+  for (let i = 0; i < PAVED_LOTS.length; i++) {
+    const lot = PAVED_LOTS[i];
+    if (Math.abs(x - lot.x) <= lot.w * 0.5 + 1 && Math.abs(z - lot.z) <= lot.d * 0.5 + 1) return 'asphalt';
+  }
+  const a = Math.atan2(z / RZ, x / RX);
+  const gFn = KEY_LENTO.island && KEY_LENTO.island.grassFn;
+  if (land(x, z) && gFn && Math.hypot(x / RX, z / RZ) < gFn(a)) return 'grass';
+  return 'sand';
+}
+

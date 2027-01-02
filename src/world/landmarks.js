@@ -3,11 +3,13 @@ import { KEY_LENTO } from '../data/key-lento/index.js';
 import { scene } from '../engine/renderer.js';
 import { TM } from '../engine/textures.js';
 import { Game } from '../game/game.js';
+import { VT } from '../config/vehicles.js';
 import { car } from '../vehicles/models.js';
+import { Veh } from '../vehicles/vehicles.js';
 import { COL, LM, NOGO, walk } from './geometry.js';
 import { box, door, hip, inst, lot, plane, sign, wins } from './helpers.js';
 import { Occlusion } from './occlusion.js';
-import { clearNightRefs, getNightMats, registerLampGlow } from './nightLights.js';
+import { clearNightRefs, getNightMats, registerDockGlow, registerLampGlow } from './nightLights.js';
 import {
   acUnit,
   alleyCrate,
@@ -40,17 +42,22 @@ export function diner(d = KEY_LENTO.landmarks.diner) {
   const vestRoof = box(3.1, 0.36, 1.8, d.roofColor, x, 2.7, z + dp / 2 + 0.75, { e: 0, t: 'metalr' });
   buildRooftopProps(x, h + 0.55, z, w + 0.3, dp + 0.3, 'diner', 0);
   buildBackAlley(x, z, w, dp, 0);
-  sign(d.signText, '#f4efe6', '#d62828', 4.4, 1.7, x, h + 1.5, z + 3.2);
-  wins(2, 6.2, 2.6, 1.55, x, 2.45, z + dp / 2 + 0.04);
-  wins(1, 0, 2.1, 1.35, x + w / 2 + 0.04, 2.45, z, 0x3b87a6, { ry: Math.PI / 2 });
-  wins(1, 0, 2.1, 1.35, x - w / 2 - 0.04, 2.45, z, 0x3b87a6, { ry: -Math.PI / 2 });
+  sign(d.signText, '#f4efe6', '#d62828', 4.4, 1.7, x, h + 1.5, z + 3.2, 0, { neon: 0xff5252 });
+  wins(2, 6.2, 2.6, 1.55, x, 2.45, z + dp / 2 + 0.04, 0x3b87a6, { lit: true });
+  wins(1, 0, 2.1, 1.35, x + w / 2 + 0.04, 2.45, z, 0x3b87a6, { ry: Math.PI / 2, lit: true });
+  wins(1, 0, 2.1, 1.35, x - w / 2 - 0.04, 2.45, z, 0x3b87a6, { ry: -Math.PI / 2, lit: true });
   door(x, 1.15, z + dp / 2 + 1.53, d.roofColor, { glassTop: 1 });
   lot(d.lot.x, d.lot.z, d.lot.w, d.lot.d, d.lot.stalls);
+  const dinerGlow = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 8.5).rotateX(-Math.PI / 2), getNightMats().lampGlow);
+  dinerGlow.position.set(x, 0.125, z + dp / 2 + 2.8);
+  dinerGlow.visible = false;
+  scene.add(dinerGlow);
+  registerLampGlow(dinerGlow);
   [-1, 1].forEach(k => box(0.45, 0.85, d.lot.d, 0xc4b8a0, d.lot.x + k * (d.lot.w / 2 + 0.22), 0, d.lot.z, { c: 1, t: 'concrete', e: 0 }));
   const ps = d.poleSign;
   box(0.32, 4.4, 0.32, 0x1b1024, ps.x, 0, ps.z, { c: 1, e: 0 });
-  sign(ps.top, ps.topFg, '#f4efe6', 3.4, 1.2, ps.x, 5.2, ps.z);
-  sign(ps.bottom, ps.bottomFg, '#f4efe6', 3.4, 1.2, ps.x, 3.9, ps.z);
+  sign(ps.top, ps.topFg, '#f4efe6', 3.4, 1.2, ps.x, 5.2, ps.z, 0, { neon: 0xff5252 });
+  sign(ps.bottom, ps.bottomFg, '#f4efe6', 3.4, 1.2, ps.x, 3.9, ps.z, 0, { neon: 0xffbe2e });
   // Street dressing right outside Dot's Diner (matches 33568.jpg)
   fireHydrant(x + 10.6, z + 13.8);
   parkBench(x - 10.2, z + 13.5, 0);
@@ -70,9 +77,14 @@ export function gas(d = KEY_LENTO.landmarks.gas) {
   box(d.storeW + 0.4, 0.4, d.storeD + 0.4, 0x3b4856, x, d.storeH, z + d.storeOffsetZ, { t: 'metalr', e: 0, hull: 0.03 });
   buildRooftopProps(x, d.storeH + 0.4, z + d.storeOffsetZ, d.storeW + 0.2, d.storeD + 0.2, 'shop', 3);
   buildBackAlley(x, z + d.storeOffsetZ, d.storeW, d.storeD, 3);
-  wins(2, 4, 2.4, 1.5, x, 2, z + d.storeOffsetZ + d.storeD / 2 + 0.03);
+  wins(2, 4, 2.4, 1.5, x, 2, z + d.storeOffsetZ + d.storeD / 2 + 0.03, 0x3b87a6, { tone: 'cool', lit: true });
   door(x + 3.4, 1.15, z + d.storeOffsetZ + d.storeD / 2 + 0.03, 0x3b4856, { glassTop: 1 });
-  sign(d.signText, '#f4efe6', d.signBg, 3.6, 1.5, x, 6.8, z + 4.8);
+  sign(d.signText, '#f4efe6', d.signBg, 3.6, 1.5, x, 6.8, z + 4.8, 0, { neon: 0xff9f1c });
+  const gasGlow = new THREE.Mesh(new THREE.PlaneGeometry(13, 10).rotateX(-Math.PI / 2), getNightMats().lampGlow);
+  gasGlow.position.set(x, 0.125, z + 1);
+  gasGlow.visible = false;
+  scene.add(gasGlow);
+  registerLampGlow(gasGlow);
   lot(d.lot.x, d.lot.z, d.lot.w, d.lot.d, d.lot.stalls);
   trashCan(x + 10.5, z + 8.5);
   fireHydrant(x - 10.5, z + 9.2);
@@ -88,8 +100,9 @@ export function mall(d = KEY_LENTO.landmarks.mall) {
     const rf = box(d.spacing + 0.1, 0.35, 8.3, 0x454354, x, 4.5, d.z, { e: 0, t: 'metalr' });
     buildRooftopProps(x, 4.85, d.z, w, 8, 'shop', i + 1);
     buildBackAlley(x, d.z, w, 8, i + 1);
-    const sg = sign(shop.name, '#1b1024', '#f4efe6', 6.4, 1.3, x, 5.25, d.z + 4.08);
-    wins(1, 0, 3.3, 1.65, x - 1.4, 1.9, d.z + 4.04);
+    const mallNeons = [0xff77b7, 0xf9c74f, 0x56cfe1, 0x90e0ef];
+    const sg = sign(shop.name, '#1b1024', '#f4efe6', 6.4, 1.3, x, 5.25, d.z + 4.08, 0, { neon: mallNeons[i % mallNeons.length] });
+    wins(1, 0, 3.3, 1.65, x - 1.4, 1.9, d.z + 4.04, 0x3b87a6, { tone: 'cool', lit: i % 2 === 0 || i === 1 });
     door(x + 2.8, 1.15, d.z + 4.04, 0x454354, { glassTop: 1 });
     Occlusion.register([b, aw, rf, sg], x, d.z, d.spacing * 0.55, 5.5);
   });
@@ -107,17 +120,22 @@ export function police(d = KEY_LENTO.landmarks.police) {
   const rf = box(w + 0.6, 0.55, dp + 0.6, d.accentColor, x, h, z, { t: 'metal', e: 0, hull: 0.04 });
   buildRooftopProps(x, h + 0.55, z, w + 0.3, dp + 0.3, 'shop', 0);
   buildBackAlley(x, z, w, dp, 1);
-  sign(d.signText, '#f4efe6', '#2a4fb8', 7.5, 1.5, x - 1.5, 6.2, z + dp / 2 + 0.25);
+  sign(d.signText, '#f4efe6', '#2a4fb8', 7.5, 1.5, x - 1.5, 6.2, z + dp / 2 + 0.25, 0, { neon: 0x3b82f6 });
   // Recessed rolling garage bay door
   box(4.2, 3.1, 0.18, 0x1b1024, x + 4, 0, z + dp / 2 + 0.02, { e: 0, s: 0 });
   const gd = box(3.8, 2.9, 0.12, 0x626b78, x + 4, 0, z + dp / 2 + 0.06, { t: 'metal', e: 0, s: 0 });
   door(x - 4, 1.15, z + dp / 2 + 0.04, d.accentColor, { glassTop: 1 });
-  wins(2, 3, 2, 1.4, x - 1, 2.6, z + dp / 2 + 0.04);
-  wins(2, 3.4, 1.8, 1.3, x + w / 2 + 0.04, 2.5, z, 0x3b87a6, { ry: Math.PI / 2 });
+  wins(2, 3, 2, 1.4, x - 1, 2.6, z + dp / 2 + 0.04, 0x3b87a6, { tone: 'cool', lit: true });
+  wins(2, 3.4, 1.8, 1.3, x + w / 2 + 0.04, 2.5, z, 0x3b87a6, { ry: Math.PI / 2, tone: 'cool' });
   lot(d.lot.x, d.lot.z, d.lot.w, d.lot.d, d.lot.stalls);
   d.cruisers.forEach(c => car(c.x, c.z, 0, c.rotY, 1));
   box(0.32, 4.2, 0.32, 0x1b1024, x - 8, 0, z + 6, { c: 1, e: 0 });
-  box(0.85, 0.45, 0.85, 0xfff2a0, x - 8, 4.2, z + 6, { e: 0, hull: 0.03 });
+  box(0.85, 0.45, 0.85, 0xfff2a0, x - 8, 4.2, z + 6, { mat: getNightMats().lampHead, e: 0, hull: 0.03 });
+  const pdGlow = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 10.5).rotateX(-Math.PI / 2), getNightMats().lampGlow);
+  pdGlow.position.set(x - 8, 0.13, z + 6);
+  pdGlow.visible = false;
+  scene.add(pdGlow);
+  registerLampGlow(pdGlow);
   Occlusion.register([b, band, rf, gd], x, z, Math.max(w, dp) * 0.55, h + 1);
   LM.push([x, z, d.mapColor]);
 }
@@ -128,9 +146,14 @@ export function bar(d = KEY_LENTO.landmarks.bar) {
   const rf = box(w + 0.6, 0.55, dp + 0.6, d.roofColor, x, h, z, { t: 'metalr', e: 0, hull: 0.04 });
   buildRooftopProps(x, h + 0.55, z, w + 0.3, dp + 0.3, 'shop', 2);
   buildBackAlley(x, z, w, dp, 2);
-  const sg = sign(d.signText, d.signFg, '#4a2468', 7.4, 1.65, x, h + 1.5, z + 3.5);
-  wins(2, 4, 2.2, 1.5, x - 2, 2.3, z + dp / 2 + 0.04);
+  const sg = sign(d.signText, d.signFg, '#4a2468', 7.4, 1.65, x, h + 1.5, z + 3.5, 0, { neon: 0xff4fd8 });
+  wins(2, 4, 2.2, 1.5, x - 2, 2.3, z + dp / 2 + 0.04, 0x3b87a6, { lit: true });
   door(x + 3.8, 1.15, z + dp / 2 + 0.04, 0xf9c74f);
+  const barGlow = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 8.0).rotateX(-Math.PI / 2), getNightMats().lampGlow);
+  barGlow.position.set(x, 0.125, z + dp / 2 + 2.8);
+  barGlow.visible = false;
+  scene.add(barGlow);
+  registerLampGlow(barGlow);
   [-5, 5].forEach(k => box(1.2, 0.8, 1.2, 0xb06a2a, x + k, 0, z + 6, { c: 1, t: 'wood', e: 0, hull: 0.03 }));
   lot(d.lot.x, d.lot.z, d.lot.w, d.lot.d, d.lot.stalls);
   fireHydrant(x + 9.2, z + 9.5);
@@ -145,15 +168,15 @@ export function downtown(d = KEY_LENTO.landmarks.downtown) {
     const trim = box(b.w + 0.5, 0.65, b.d + 0.5, b.trim, b.x, b.h, b.z, { t: 'metal', e: 0, hull: 0.04 });
     buildRooftopProps(b.x, b.h + 0.65, b.z, b.w + 0.25, b.d + 0.25, 'tower', i);
     buildBackAlley(b.x, b.z, b.w, b.d, i);
-    if (b.sign) sign(b.sign, '#f4efe6', '#1b1024', Math.min(8.6, b.w * 0.72), 1.4, b.x, b.h - 1.1, b.z + b.d / 2 + 0.12);
-    wins(3, b.w / 3.6, 1.8, 1.4, b.x, 2.4, b.z + b.d / 2 + 0.05);
-    if (b.h > 7) wins(3, b.w / 3.6, 1.8, 1.4, b.x, 5.1, b.z + b.d / 2 + 0.05);
+    if (b.sign) sign(b.sign, '#f4efe6', '#1b1024', Math.min(8.6, b.w * 0.72), 1.4, b.x, b.h - 1.1, b.z + b.d / 2 + 0.12, 0, { neon: i % 2 === 0 ? 0xffd166 : 0x48bfe3 });
+    wins(3, b.w / 3.6, 1.8, 1.4, b.x, 2.4, b.z + b.d / 2 + 0.05, 0x3b87a6, { tone: 'cool' });
+    if (b.h > 7) wins(3, b.w / 3.6, 1.8, 1.4, b.x, 5.1, b.z + b.d / 2 + 0.05, 0x3b87a6, { tone: 'cool' });
     // Side-wall windows give downtown towers full 3D depth from isometric angles!
-    wins(2, b.d / 2.6, 1.5, 1.3, b.x + b.w / 2 + 0.05, 2.5, b.z, 0x3b87a6, { ry: Math.PI / 2 });
-    wins(2, b.d / 2.6, 1.5, 1.3, b.x - b.w / 2 - 0.05, 2.5, b.z, 0x3b87a6, { ry: -Math.PI / 2 });
+    wins(2, b.d / 2.6, 1.5, 1.3, b.x + b.w / 2 + 0.05, 2.5, b.z, 0x3b87a6, { ry: Math.PI / 2, tone: 'cool' });
+    wins(2, b.d / 2.6, 1.5, 1.3, b.x - b.w / 2 - 0.05, 2.5, b.z, 0x3b87a6, { ry: -Math.PI / 2, tone: 'cool' });
     if (b.h > 7) {
-      wins(2, b.d / 2.6, 1.5, 1.3, b.x + b.w / 2 + 0.05, 5.1, b.z, 0x3b87a6, { ry: Math.PI / 2 });
-      wins(2, b.d / 2.6, 1.5, 1.3, b.x - b.w / 2 - 0.05, 5.1, b.z, 0x3b87a6, { ry: -Math.PI / 2 });
+      wins(2, b.d / 2.6, 1.5, 1.3, b.x + b.w / 2 + 0.05, 5.1, b.z, 0x3b87a6, { ry: Math.PI / 2, tone: 'cool' });
+      wins(2, b.d / 2.6, 1.5, 1.3, b.x - b.w / 2 - 0.05, 5.1, b.z, 0x3b87a6, { ry: -Math.PI / 2, tone: 'cool' });
     }
     door(b.x, 1.15, b.z + b.d / 2 + 0.05, b.trim, { glassTop: 1 });
     Occlusion.register([body, trim], b.x, b.z, Math.max(b.w, b.d) * 0.52, b.h);
@@ -177,7 +200,7 @@ export function misc(area = KEY_LENTO) {
   box(4.4, 1, 1.5, 0x8c6236, fs.x, 0, fs.z, { t: 'wood', c: 1 });
   box(5, 0.3, 3, 0xd62828, fs.x, 3, fs.z + 0.4, { t: 'metal' });
   [-2.3, 2.3].forEach(k => box(0.22, 3, 0.22, 0x8c6236, fs.x + k, 0, fs.z + 1.6, { e: 1 }));
-  sign(fs.signText, '#f4efe6', '#2e9b4a', 3.2, 1.1, fs.x, 3.9, fs.z + 1.7);
+  sign(fs.signText, '#f4efe6', '#2e9b4a', 3.2, 1.1, fs.x, 3.9, fs.z + 1.7, 0, { neon: 0x5ee88b });
   fs.produceColors.forEach((c, i) => box(0.7, 0.4, 0.7, c, fs.x - 1.5 + i, 1, fs.z, { e: 1 }));
   [[-3, 1.2], [3, 1.2]].forEach(p => box(1, 0.8, 1, 0x8c6236, fs.x + p[0], 0, fs.z + p[1], { t: 'wood', c: 1 }));
   LM.push([fs.x, fs.z, fs.mapColor]);
@@ -330,8 +353,8 @@ export function fishHouse(d = KEY_LENTO.landmarks.fishHouse) {
   box(8.8, 0.45, 7.8, 0xaeb8be, x, 4.82, z - 0.5, { t: 'metalr', e: 0 });
   roofVent(x + 2.2, 5.27, z - 1.2, 0.9);
   alleyCrate(x - 5.2, z + 1.5, 0.35);
-  sign("MULLET'S", '#f4efe6', '#1b1024', 6.4, 1.4, x, 6.2, z + 3.3);
-  wins(2, 3, 1.6, 1.3, x, 3, z + 3.04);
+  sign("MULLET'S", '#f4efe6', '#1b1024', 6.4, 1.4, x, 6.2, z + 3.3, 0, { neon: 0x2ee6a8 });
+  wins(2, 3, 1.6, 1.3, x, 3, z + 3.04, 0x3b87a6, { lit: true });
   door(x, 2.42, z + 3.04, 0xf2e4c4);
   const wx = d.walkwayX ?? x;
   const wz = d.walkwayZ ?? z + 11;
@@ -355,56 +378,129 @@ export function marina(d = KEY_LENTO.landmarks.marina) {
     box(by.w * 0.35, 2.0, 0.16, 0xffffff, by.x - by.w * 0.325, 0, by.z + by.d / 2, { c: 1, e: 1, t: 'fence', u: [4, 1] });
     box(by.w * 0.35, 2.0, 0.16, 0xffffff, by.x + by.w * 0.325, 0, by.z + by.d / 2, { c: 1, e: 1, t: 'fence', u: [4, 1] });
     box(9, 3.6, 6, 0x2e6f7a, by.x + 12, 0, by.z - 2, { c: 1, t: 'metalr' });
-    sign(by.signText || 'SHRIMP', '#f4efe6', '#1b1024', 8.2, 1.4, by.x + 12, 4.7, by.z + 1.1);
+    sign(by.signText || 'SHRIMP', '#f4efe6', '#1b1024', 8.2, 1.4, by.x + 12, 4.7, by.z + 1.1, 0, { neon: 0xffbe2e });
     junkCar(by.x - 14, by.z - 2, -0.35);
     kayak(by.x - 4, by.z + 3, 0xe4572e, 0.2);
   }
+  const nightMats = getNightMats();
+  const dockSpots = [];
   d.piers.forEach(p => {
     box(p.w, 0.32, p.d, 0x8f6137, p.x, 0, p.z, { t: 'wood', e: 1, u: [1, 6] });
     walk(p.x, p.z, p.w / 2, p.d / 2, 0, 0.32);
     for (let z = p.z - p.d / 2 + 1; z < p.z + p.d / 2; z += 4) [-1.2, 1.2].forEach(k => box(0.32, 1.1, 0.32, 0x4a3420, p.x + k, 0, z, { e: 1 }));
-    box(0.45, 0.45, 0.45, 0x2ee6a8, p.x, 0.32, p.z - p.d / 2 + 0.5, { e: 0 });
+    box(0.45, 0.45, 0.45, 0x2ee6a8, p.x, 0.32, p.z - p.d / 2 + 0.5, { mat: nightMats.dockHead, e: 0 });
+    dockSpots.push([p.x, 0.36, p.z - p.d / 2 + 0.5]);
     box(2.1, 0.65, 4.8, p.boatColor, p.x + 3.2, -0.4, p.z - 2.5, { e: 1 });
     box(1.3, 0.72, 1.7, 0xf9c74f, p.x + 3.2, 0.25, p.z - 1.5, { e: 1 });
   });
+  if (dockSpots.length) {
+    const dGlow = new THREE.InstancedMesh(new THREE.PlaneGeometry(9.6, 9.6).rotateX(-Math.PI / 2), nightMats.dockGlow, dockSpots.length);
+    const dm = new THREE.Object3D();
+    dockSpots.forEach((pt, i) => {
+      dm.position.set(pt[0], pt[1], pt[2]);
+      dm.updateMatrix();
+      dGlow.setMatrixAt(i, dm.matrix);
+    });
+    dGlow.visible = false;
+    scene.add(dGlow);
+    registerDockGlow(dGlow);
+  }
   if (d.mapMarker) LM.push([d.mapMarker.x, d.mapMarker.z, d.mapMarker.color]);
 }
 
 // Multi-part Pelican Seaplane with pontoon floats, struts, striped wings, cockpit glass & propeller.
 export function seaplane(d = KEY_LENTO.landmarks.seaplanePier) {
   const { pier, plane: pl } = d;
+  const nightMats = getNightMats();
   box(pier.w, 0.32, pier.d, 0x8f6137, pier.x, 0, pier.z, { t: 'wood', e: 1, u: [7, 1] });
   walk(pier.x, pier.z, pier.w / 2, pier.d / 2, 0, 0.32);
   for (let x = pier.x - pier.w / 2 + 2; x < pier.x + pier.w / 2; x += 5) box(0.32, 1.1, 0.32, 0x4a3420, x, 0, pier.z + 1.4, { e: 1 });
-  box(0.45, 0.45, 0.45, 0x2ee6a8, pier.x + pier.w / 2, 0.32, pier.z, { e: 0 });
+  box(0.45, 0.45, 0.45, 0x2ee6a8, pier.x + pier.w / 2, 0.32, pier.z, { mat: nightMats.dockHead, e: 0 });
+  const spGlow = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 10.5).rotateX(-Math.PI / 2), nightMats.dockGlow);
+  spGlow.position.set(pier.x + pier.w / 2, 0.36, pier.z);
+  spGlow.visible = false;
+  scene.add(spGlow);
+  registerDockGlow(spGlow);
 
   const g = new THREE.Group();
   g.position.set(pl.x, pl.y, pl.z);
-  g.rotation.y = pl.rotY;
+  const startH = pl.rotY;
+  g.rotation.y = startH - Math.PI / 2;
   scene.add(g);
   Game.plane = g;
 
+  // Inner model maps original -Z nose to Veh local +X forward axis
+  const model = new THREE.Group();
+  model.rotation.y = -Math.PI / 2;
+  g.add(model);
+
   // Fuselage + red trim stripe + cockpit glazing
-  box(1.55, 1.4, 6.8, 0xece4d2, 0, 0.55, 0, { p: g, e: 1 });
-  box(1.62, 0.34, 6.2, 0xd62828, 0, 1.05, 0.2, { p: g, e: 0 });
-  box(1.5, 0.48, 1.45, 0x5ab0cc, 0, 1.38, -1.65, { p: g, e: 1 });
+  box(1.55, 1.4, 6.8, 0xece4d2, 0, 0.55, 0, { p: model, e: 1 });
+  box(1.62, 0.34, 6.2, 0xd62828, 0, 1.05, 0.2, { p: model, e: 0 });
+  box(1.5, 0.48, 1.45, 0x5ab0cc, 0, 1.38, -1.65, { p: model, e: 1 });
   // High wing + red wingtips + wing floats
-  box(11.6, 0.28, 2.2, 0xece4d2, 0, 2.25, -0.5, { p: g, e: 1 });
-  [-5.3, 5.3].forEach(kx => box(1.2, 0.3, 2.24, 0xd62828, kx, 2.25, -0.5, { p: g, e: 0 }));
+  box(11.6, 0.28, 2.2, 0xece4d2, 0, 2.25, -0.5, { p: model, e: 1 });
+  [-5.3, 5.3].forEach(kx => box(1.2, 0.3, 2.24, 0xd62828, kx, 2.25, -0.5, { p: model, e: 0 }));
   [-4.4, 4.4].forEach(kx => {
-    box(0.14, 1.1, 0.14, 0x3a3a44, kx, 1.15, -0.5, { p: g, e: 0 });
-    box(0.44, 0.34, 1.8, 0xd62828, kx, 0.85, -0.5, { p: g, e: 1 });
+    box(0.14, 1.1, 0.14, 0x3a3a44, kx, 1.15, -0.5, { p: model, e: 0 });
+    box(0.44, 0.34, 1.8, 0xd62828, kx, 0.85, -0.5, { p: model, e: 1 });
   });
   // Twin main pontoons + diagonal struts
   [-1.75, 1.75].forEach(k => {
-    box(0.62, 0.48, 5.4, 0xd62828, k, -0.32, 0, { p: g, e: 1 });
-    box(0.12, 1.05, 0.12, 0x3a3a44, k * 0.65, 0.1, -0.8, { p: g, e: 0 });
-    box(0.12, 1.05, 0.12, 0x3a3a44, k * 0.65, 0.1, 0.8, { p: g, e: 0 });
+    box(0.62, 0.48, 5.4, 0xd62828, k, -0.32, 0, { p: model, e: 1 });
+    box(0.12, 1.05, 0.12, 0x3a3a44, k * 0.65, 0.1, -0.8, { p: model, e: 0 });
+    box(0.12, 1.05, 0.12, 0x3a3a44, k * 0.65, 0.1, 0.8, { p: model, e: 0 });
   });
-  // Tail fin, horizontal stabilizer & nose propeller
-  box(0.24, 1.95, 1.5, 0xd62828, 0, 1.0, 3.6, { p: g, e: 1 });
-  box(3.8, 0.22, 1.1, 0xece4d2, 0, 1.25, 3.65, { p: g, e: 1 });
-  box(0.4, 0.4, 0.45, 0x1b1024, 0, 1.25, -3.55, { p: g, e: 1 });
-  box(0.18, 2.2, 0.18, 0x1b1024, 0, 0.15, -3.75, { p: g, e: 0 });
+  // Tail fin, horizontal stabilizer & spinning nose propeller
+  box(0.24, 1.95, 1.5, 0xd62828, 0, 1.0, 3.6, { p: model, e: 1 });
+  box(3.8, 0.22, 1.1, 0xece4d2, 0, 1.25, 3.65, { p: model, e: 1 });
+  box(0.4, 0.4, 0.45, 0x1b1024, 0, 1.25, -3.55, { p: model, e: 1 });
+  const prop = new THREE.Group();
+  prop.position.set(0, 1.45, -3.75);
+  box(0.18, 2.2, 0.14, 0x1b1024, 0, -1.1, 0, { p: prop, e: 0 });
+  box(2.2, 0.18, 0.14, 0x1b1024, 0, -0.09, 0, { p: prop, e: 0 });
+  model.add(prop);
+
+  const spec = VT.plane;
+  Veh.list.push({
+    g,
+    x: pl.x,
+    z: pl.z,
+    h: startH,
+    vx: 0,
+    vz: 0,
+    s: spec,
+    hp: spec.hp,
+    maxHp: spec.hp,
+    dmgCd: 0,
+    smokeCd: 0,
+    fireCd: 0,
+    dmgStage: 0,
+    wrecked: false,
+    onFire: false,
+    exploded: false,
+    fuse: 0,
+    hopY: 0,
+    hopV: 0,
+    wreckTilt: 0.1,
+    r: spec.L / 2,
+    drv: false,
+    stuck: 0,
+    boat: 1,
+    plane: 1,
+    name: spec.n,
+    sx: pl.x,
+    sz: pl.z,
+    tailMeshes: [],
+    brakeMeshes: [],
+    mainRotor: null,
+    tailRotor: null,
+    prop,
+    alt: 0,
+    vy: 0,
+    rotorSpin: 0,
+    lightState: 'idle'
+  });
+
   if (d.mapMarker) LM.push([d.mapMarker.x, d.mapMarker.z, d.mapMarker.color]);
 }

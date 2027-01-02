@@ -12,6 +12,7 @@ import { getNightMats } from '../world/nightLights.js';
 import { Game } from '../game/game.js';
 import { Dust } from './dust.js';
 import { Traffic } from './traffic.js';
+import { SAFE_EXIT_ALT, isAircraft, updateFlight } from './flight.js';
 
 // Stage 16: Dedicated shared charred wreck materials (never mutate globally cached TM.m() materials).
 let WRECK_BODY_MAT = null;
@@ -25,12 +26,19 @@ function getWreckMats() {
   return { body: WRECK_BODY_MAT, dark: WRECK_DARK_MAT };
 }
 
+const IMPACT_MIN_SPEED = 6.0;
+const HIT_COOLDOWN = 0.35;
+const MAX_HIT_FRAC = 0.22;
+const FIRE_FUSE_MIN = 5.5;
+const FIRE_FUSE_MAX = 7.5;
+
 function getDmgStage(v) {
-  const ratio = v.hp / (v.maxHp || 100);
-  if (ratio <= 0) return 3;
-  if (ratio < 0.35) return 2;
-  if (ratio < 0.65) return 1;
-  return 0;
+  const ratio = v.hp / (v.maxHp || 270);
+  if (ratio <= 0) return 4;     // dead / wrecked shell
+  if (ratio <= 0.15) return 3;  // 1-15%: hood fire with 5.5-7.5 s bail-out countdown
+  if (ratio <= 0.35) return 2;  // 15-35%: thick dark smoke + top-speed loss
+  if (ratio <= 0.60) return 1;  // 35-60%: light white smoke
+  return 0;                     // >60%: clean
 }
 
 function applyWreck(v) {
@@ -81,13 +89,22 @@ export const Veh = {
     v.drv = true;
     v.ai = 0;
     P.g.visible = false;
-    Controls.set('drive');
+    const air = isAircraft(v);
+    Controls.set(air ? 'air' : 'drive');
+    if (typeof document !== 'undefined' && document.activeElement && document.activeElement.blur) document.activeElement.blur();
     Aud.init();
     if (Aud.c && Aud.c.resume) Aud.c.resume();
-    if (!stolen) toast(v.wrecked ? v.name + ' (WRECKED)' : v.name);
+    if (!stolen) {
+      const msg = v.wrecked ? `${v.name} (WRECKED)` : air ? `${v.name} — ${v.s.plane ? 'W/GAS TO FLY • SPACE/UP TO CLIMB' : 'UP/DOWN/LAND'}` : v.name;
+      toast(msg);
+    }
   },
   exit() {
     const v = P.veh;
+    if (isAircraft(v) && (v.alt || 0) > SAFE_EXIT_ALT) {
+      toast('DESCEND TO LAND BEFORE EXITING');
+      return;
+    }
     if (Math.hypot(v.vx, v.vz) > 6) { toast('SLOW DOWN TO EXIT'); return; }
     for (const o of [2.6, -2.6, 4.2, -4.2]) {
       const x = v.x - Math.cos(v.h) * o, z = v.z + Math.sin(v.h) * o;
@@ -97,31 +114,53 @@ export const Veh = {
         return;
       }
     }
+    if (isAircraft(v)) {
+      for (const rad of [4.8, 6.2]) {
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * PI * 2;
+          const x = v.x + Math.cos(ang) * rad, z = v.z + Math.sin(ang) * rad;
+          if (P.ok(x, z, v)) {
+            P.x = x; P.z = z; v.drv = false; P.veh = null; P.g.visible = true;
+            P.vx = P.vz = 0; P.g.position.set(x, 0.12, z); Controls.set('walk');
+            return;
+          }
+        }
+      }
+    }
     toast(v.boat ? 'MOVE NEXT TO A DOCK TO EXIT' : 'NO ROOM TO EXIT');
   },
-  // Stage 17: Ignite engine at 0 HP with ~3 s fuse (shorter staggered fuse for chain reactions).
+  // Ignite hood fire at <= 15% HP with generous 5.5-7.5 s bail-out countdown.
   ignite(v, fuseOverride = null) {
     if (v.onFire || v.exploded || v.wrecked) return;
-    v.hp = 0;
     v.dmgStage = 3;
     v.onFire = true;
     v.fireCd = 0;
-    v.fuse = fuseOverride != null ? fuseOverride : (2.8 + Math.random() * 0.6);
+    v.fuse = fuseOverride != null ? fuseOverride : (FIRE_FUSE_MIN + Math.random() * (FIRE_FUSE_MAX - FIRE_FUSE_MIN));
     v.ai = 0;
     if (v.occupied) Traffic.evictDriver(v);
     if (v.drv) toast('ENGINE ON FIRE! BAIL OUT!');
   },
-  // Stage 17: Direct/blast/weapon damage helper (ready for Stage 24 weapons).
+  // Direct / impact / blast / weapon damage helper with safe 0% wrecked state (no surprise instant explosion on bump).
   damage(v, amount, opts = null) {
-    if (!v || v.exploded || v.wrecked || amount <= 0) return;
+    if (!v || v.exploded || v.wrecked || !Number.isFinite(amount) || amount <= 0) return;
+    const maxHp = v.maxHp || 270;
     v.hp = Math.max(0, v.hp - amount);
     const prevStage = v.dmgStage || 0;
     const nextStage = getDmgStage(v);
     v.dmgStage = nextStage;
-    if (nextStage === 3) {
+    if (nextStage === 4) {
+      if (opts && opts.explode) {
+        this.explode(v);
+      } else if (!v.onFire) {
+        applyWreck(v);
+        if (v.drv) toast('ENGINE DEAD!');
+      } else if (opts && opts.fuse != null) {
+        v.fuse = Math.min(v.fuse || opts.fuse, opts.fuse);
+      }
+    } else if (nextStage === 3) {
       this.ignite(v, opts && opts.fuse != null ? opts.fuse : null);
     } else if (v.drv && prevStage < 2 && nextStage === 2) {
-      toast('CRITICAL DAMAGE!');
+      toast('ENGINE DAMAGED!');
     }
   },
   // Stage 17: Detonate vehicle with shockwave flash, screen shake, explosion SFX, NPC panic & chain reaction.
@@ -169,9 +208,13 @@ export const Veh = {
     if (chained > 0 && pDist < 42) toast('CHAIN REACTION!');
   },
   hit(v, s, silent = false) {
-    if (v.wrecked || v.exploded || s < 3.5 || (v.dmgCd || 0) > 0) return;
-    v.dmgCd = 0.22;
-    const dmg = Math.min(55, (s - 2.5) * 1.45);
+    if (v.wrecked || v.exploded || (v.dmgCd || 0) > 0) return;
+    // Ignore gentle bumps, curb scrapes below 6.0 m/s, and any non-finite input
+    if (!Number.isFinite(s) || s < IMPACT_MIN_SPEED) return;
+    v.dmgCd = HIT_COOLDOWN;
+    const maxHp = v.maxHp || 270;
+    const rawDmg = (s - IMPACT_MIN_SPEED) * 3.8;
+    const dmg = Math.min(maxHp * MAX_HIT_FRAC, Math.max(4, rawDmg));
     if (!silent && (v.drv || (P.veh && Math.hypot(v.x - P.x, v.z - P.z) < 12))) {
       Aud.bump(s);
     }
@@ -203,6 +246,18 @@ export const Veh = {
         if (!v.boat) v.g.position.y = (v.wrecked ? -0.06 : 0) + v.hopY;
       }
 
+      if (isAircraft(v)) {
+        const th = d ? ((k.KeyW || k.ArrowUp || Pad.y > 0.35 || Pad.gas ? 1 : 0) - (k.KeyS || k.ArrowDown || Pad.y < -0.35 || Pad.rev ? 1 : 0)) : 0;
+        const jx = Number.isFinite(In.jx) ? In.jx : 0;
+        const px = Number.isFinite(Pad.x) ? Pad.x : 0;
+        const st = d ? Math.max(-1, Math.min(1, (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + jx + px)) : 0;
+        const up = d && Boolean(k.Space || k.ShiftLeft || k.ShiftRight || k.AirUp || Pad.run);
+        const down = d && Boolean(k.KeyC || k.ControlLeft || k.AirDown || Pad.brk);
+        const land = d && Boolean(k.KeyL || k.AirLand);
+        updateFlight(v, dt, { th, st, up, down, land });
+        continue;
+      }
+
       if (!d && v.vx * v.vx + v.vz * v.vz < 0.0025) {
         v.vx = v.vz = 0;
         if (!v.wrecked && v.lightState && v.lightState !== 'idle') {
@@ -216,20 +271,27 @@ export const Veh = {
         continue;
       }
 
+      if (!Number.isFinite(v.h)) v.h = 0;
+      if (!Number.isFinite(v.vx) || !Number.isFinite(v.vz)) { v.vx = 0; v.vz = 0; }
+
       let th = 0, st = 0;
       if (d) {
-        th = (k.KeyW || k.ArrowUp || In.jy > 0.35 || Pad.y > 0.35 || Pad.gas ? 1 : 0)
-           - (k.KeyS || k.ArrowDown || In.jy < -0.35 || Pad.y < -0.35 || Pad.rev ? 1 : 0);
-        st = Math.max(-1, Math.min(1, (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + In.jx + Pad.x));
+        // Stage X2: Left joystick/wheel is strictly steer-only (In.jy never drives gas/brake)
+        th = (k.KeyW || k.ArrowUp || Pad.y > 0.35 || Pad.gas ? 1 : 0)
+           - (k.KeyS || k.ArrowDown || Pad.y < -0.35 || Pad.rev ? 1 : 0);
+        const jx = Number.isFinite(In.jx) ? In.jx : 0;
+        const px = Number.isFinite(Pad.x) ? Pad.x : 0;
+        st = Math.max(-1, Math.min(1, (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + jx + px));
       }
 
       let fx = Math.sin(v.h), fz = Math.cos(v.h), vf = v.vx * fx + v.vz * fz;
       const lx = Math.cos(v.h), lz = -Math.sin(v.h), vl = v.vx * lx + v.vz * lz;
       if (d && !v.wrecked && v.hp > 0) {
-        if (th > 0) vf += s.ac * dt * Math.max(0, 1 - Math.max(vf, 0) / s.ms);
+        const msEff = s.ms * ((v.dmgStage || 0) >= 2 ? 0.84 : 1);
+        if (th > 0) vf += s.ac * dt * Math.max(0, 1 - Math.max(vf, 0) / msEff);
         else if (th < 0) {
           if (vf > 0.5) vf -= s.ac * 1.6 * dt;
-          else vf = Math.max(vf - s.ac * 0.5 * dt, -s.ms * 0.3);
+          else vf = Math.max(vf - s.ac * 0.5 * dt, -msEff * 0.3);
         }
       }
 

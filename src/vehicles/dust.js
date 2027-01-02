@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Aud } from '../audio/audio.js';
 import { scene } from '../engine/renderer.js';
 
 // Stage 6 + 16 + 17: Fixed-size pooled pixel exhaust, drift dust, damage smoke,
@@ -28,7 +29,12 @@ const PUFF_STYLE = {
   flame_red:   { col: 0xd62828, s0: 0.88, s1: 1.65, op: 0.82, life: 0.42 },
   blast_core:  { col: 0xfff3b0, s0: 1.25, s1: 3.1,  op: 0.96, life: 0.40 },
   blast_fire:  { col: 0xff6b1a, s0: 1.15, s1: 3.5,  op: 0.92, life: 0.65 },
-  blast_smoke: { col: 0x2b2233, s0: 1.25, s1: 4.2,  op: 0.88, life: 1.65 }
+  blast_smoke: { col: 0x2b2233, s0: 1.25, s1: 4.2,  op: 0.88, life: 1.65 },
+  // Stage 24 weapon sparks, shell casings & impact dust
+  spark:       { col: 0xffe066, s0: 0.28, s1: 0.52, op: 0.96, life: 0.16 },
+  shell:       { col: 0xf9c74f, s0: 0.16, s1: 0.18, op: 0.95, life: 0.28 },
+  impact:      { col: 0xd8d0c4, s0: 0.34, s1: 0.92, op: 0.74, life: 0.30 },
+  hit_puff:    { col: 0xfff3b0, s0: 0.30, s1: 0.70, op: 0.88, life: 0.18 }
 };
 
 export const Dust = {
@@ -84,9 +90,14 @@ export const Dust = {
     p.life = st.life;
   },
   emitVehicle(v, th, brk, vf, vl, fx, fz, mx, mz) {
-    if (v.boat || v.wrecked || this.cd > 0) return;
+    if (v.boat || v.wrecked) return;
     const drifting = Math.abs(vl) > 2.2 && Math.abs(vf) > 2.5;
     const braking = brk && Math.abs(vf) > 2.5;
+    if (drifting || braking) {
+      const inten = Math.min(1, (Math.abs(vl) + (braking ? Math.abs(vf) * 0.45 : 0)) / 10);
+      Aud.screech(inten);
+    }
+    if (this.cd > 0) return;
     const accelHard = th > 0 && vf > 0.5 && vf < v.s.ms * 0.72;
     const back = v.s.L * 0.52;
     const side = v.s.W * 0.36;

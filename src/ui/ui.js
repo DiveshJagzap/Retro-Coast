@@ -5,13 +5,13 @@ import { setQ } from '../engine/renderer.js';
 import { Game } from '../game/game.js';
 import { Controls } from '../input/controls.js';
 
-export const OVS = ['title', 'pause', 'set', 'hlp'];
+export const OVS = ['title', 'pause', 'set', 'hlp', 'shop'];
 export const ZS = [0.8, 1, 1.25];
 export const CS = [0.85, 1, 1.15, 1.3];
 export const CN = ['S', 'M', 'L', 'XL'];
 
 export function ov(id) {
-  OVS.forEach(o => $(o).style.display = o === id ? 'flex' : 'none');
+  OVS.forEach(o => { const el = $(o); if (el) el.style.display = o === id ? 'flex' : 'none'; });
   const rc = $('rconfirm');
   if (rc && id !== 'pause') rc.style.display = 'none';
 }
@@ -35,8 +35,7 @@ export function uiSet() {
 
   // Controls tab
     $('swlk').textContent = 'WALK: ' + (d.moveMode === 'dpad' ? 'D-PAD' : 'STICK');
-  const dm = d.driveMode === 'arrows' ? 'ARROWS' : d.driveMode === 'stick' ? '1-STICK' : 'PEDALS';
-  $('sdr').textContent = 'DRIVE: ' + dm;
+  $('sdr').textContent = 'STEER: ' + (d.driveMode === 'arrows' ? 'ARROWS' : 'STICK / WHEEL');
 
   $('sc').textContent = 'SIZE: ' + CN[Math.max(0, CS.indexOf(d.cs))];
   $('stm').textContent = 'TOUCH: ' + String(d.touchMode || 'auto').toUpperCase();

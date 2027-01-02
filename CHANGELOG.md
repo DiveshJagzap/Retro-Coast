@@ -2,6 +2,114 @@
 
 All notable changes to **RETRO COAST — KEY LENTO** are recorded here.
 
+## [0.17.0] — 2027-01-02 (Stage 30: Full Web Audio SFX Engine)
+### Added
+- **Multi-bus Web Audio mixer & master limiter** (`src/audio/audio.js`, `src/ui/ui.js`): Separate `master`, `sfxBus`, `engineBus`, and `ambBus` gain nodes routed through a soft `DynamicsCompressorNode` limiter so simultaneous collisions, shots, and sirens never clip. Wired cleanly to Settings → `AUDIO` (`MASTER`, `SFX`, `AMBIENT`, `SOUND` mute) and `visibilitychange` / `pagehide` lifecycle hooks.
+- **Full procedural SFX suite**:
+  - **Engine & aircraft profiles** (`src/main.js`, `src/audio/audio.js`): Speed-responsive synthesis for `car`, `bike`, `boat`, `heli` (blade thump + turbine), and `plane` (twin propeller drone).
+  - **Tire screech** (`src/vehicles/dust.js`): Cooldown-throttled drift and handbrake squeal (`Aud.screech`).
+  - **Metallic crash thuds** (`src/audio/audio.js`): Multi-layer sub thump + metallic crunch with anti-scrape cooldown (`Aud.bump`).
+  - **Surface-aware footsteps** (`src/world/geometry.js`, `src/player/player.js`): Zero-allocation `surfaceAt(x, z)` feeds `'asphalt'`, `'wood'`, `'sand'`, and `'grass'` stride SFX.
+  - **Distance-attenuated Doppler sirens** (`src/game/wanted.js`): Nearest active cruiser computes distance (`<= 105 m`) and radial approach velocity to shift siren pitch and lowpass cutoff (`Aud.sirenDoppler`).
+  - **UI clicks & cash register ding** (`src/ui/bindings.js`, `src/ui/weaponCard.js`, `src/game/shops.js`, `src/missions/m01_rent.js`): Crisp button clicks across overlays/HUD and bright two-tone cash register chimes on shop purchases, meal pay, cash pickups, and rent collection.
+- **First-tap mobile AudioContext unlock** (`src/ui/bindings.js`): Listens across `pointerdown`, `touchstart`, and `keydown` until `AudioContext.state === 'running'`.
+
+## [0.16.0] — 2027-01-02 (Stage 29: Mission 2 — Air Drop)
+### Added
+- **Mission 2: *Air Drop*** (`src/missions/m02_airdrop.js`): Coastal smuggling flight mission starting at the East Seaplane Pier (`x: 294, z: -22`, `$2,500` reward):
+  - Resets and prepares the Pelican Seaplane cleanly at the East Pier on start and retry.
+  - **3 glowing translucent sky rings** (`East Bay`, `South Reef`, `Beach Approach`) built from shared `TorusGeometry` with `castShadow = false`, subtle inner spinning halos, and generous flying-speed registration.
+  - **South Beach drop zone**: Painted outlined `X` on the sand with a translucent vertical drop column and animated **crate + parachute drop** drifting down onto the target.
+  - **Optional coastal patrol heat**: Buzzing too low over Downtown/Strip triggers 1–2★ `LOW FLYOVER` alerts with generous cooldown.
+  - **Safe return finish**: Land softly inside the East Pier mooring radius to earn `$2,500` and save `'m02_airdrop'`.
+- **Contextual all-device mission action button** (`src/missions/engine.js`, `src/ui/bindings.js`, `src/input/input.js`, `index.html`, `src/styles/main.css`): Reusable `setAction` / `clearAction` / `triggerAction` API powering the magenta `DROP [G]` button (shown only while inside the drop-zone cylinder, works on touch tap or `G` key across desktop, tablet, and phone).
+- **Minimap ring previews & off-screen arrow** (`src/ui/minimap.js`): Draws `Missions.extraBlips` for upcoming sky rings and a crisp directional arrow pointing to off-screen mission objectives.
+
+## [0.15.0] — 2027-01-02 (Stage 28: Pelican Seaplane & Helicopter Flight Controls)
+### Added
+- **Real flight physics** (`src/vehicles/flight.js`, `src/config/vehicles.js`, `src/vehicles/vehicles.js`):
+  - **Sky Chopper (`heli`)**: Vertical lift, hover hold, nimble yaw, safe landing on flat ground/pads/roads (`LAND` / `L`), and collision clearance above `1.8 m`.
+  - **Pelican Seaplane (`plane`)**: Registered as a pilotable aircraft beside the East Pier (`+X` forward alignment), requires water takeoff roll (`>= 12 m/s`), glides smoothly, banks into turns, and lands safely on water or flat land with zero instant-explode on gentle bumps.
+  - **Mid-air exit guard**: Blocks bailing out above `2.4 m` (`SAFE_EXIT_ALT`) with a descend prompt; adds radial pier-exit probes so exiting the seaplane near the East Pier never soft-locks.
+- **Spinning rotors, propeller & ground shadow** (`src/vehicles/models.js`, `src/world/landmarks.js`): Main and tail rotor groups on `heli`, crossed nose propeller group on `plane`, pitch/roll fuselage banking, and altitude-scaled ground-projected shadow discs (`castShadow = false`).
+- **Contextual air controls & altitude HUD** (`src/input/controls.js`, `src/input/input.js`, `src/game/game.js`, `src/camera/camera.js`, `index.html`, `src/styles/main.css`):
+  - New `air` mode with steer-only left joystick/wheel or arrows, right-side `GAS` / `BRAKE/REV` plus stacked `UP`, `DOWN`, and `LAND` touch buttons, keyboard (`Space`/`Shift`, `C`/`Ctrl`, `L`), and gamepad (`A`/`B`, triggers) bindings.
+  - Live `ALT m` badge and `AIRBORNE` / `LANDED` status inside the speedometer card, blue `BOARD` prompt for boats and aircraft, and gentle altitude camera zoom-out.
+
+## [0.14.0] — 2027-01-02 (Stage 27: Mission 1 — Rent Collection)
+### Added
+- **Mission 1: *Rent Collection*** (`src/missions/m01_rent.js`): Full multi-stop mission from Brian's marker beside Dot's Diner across 3 Key Lento debtors before returning to Dot's Diner:
+  - **Sal** (Melody's Bar lot): pays `$400` immediately when confronted.
+  - **Toby** (Strip Mall lot): tries to flee on foot when approached (`>95 m` fails the mission; catch or hit him to collect `$500`) with zero-allocation gliding objective marker (`moveObjective`).
+  - **Dale** (South Houses): resists with slow telegraphed pistol shots and melee + triggers a witness phone-call timer (`75 HP`, drops collectible `$600` cash bag on defeat).
+- **Mission combat targets & minimap blips** (`src/missions/engine.js`, `src/player/combat.js`, `src/ui/minimap.js`): Reusable `Missions.targets` support across melee and projectile hit detection with overhead spinning arrows, hit flash, knockback, and colored minimap blips.
+- **Reward unlock** (`src/game/shops.js`): Completing `m01_rent` awards `$1,500`, clears wanted heat if out of cop sight, saves progress, and unlocks a permanent **15% Pawn & Gun Shop discount** on weapons, ammo, and body armor.
+
+## [0.13.0] — 2027-01-02 (Stage X3: Mobile & Stability Guardrails + Stage 26: Mission Framework)
+### Added
+- **Stage X3 — Mobile & Stability Guardrails**:
+  - Save migration helper `migrateSave()` in `src/core/save.js` with version validation, finite numeric clamping, and `doneMissions` persistence.
+  - Web Audio `suspend()`/`resume()` and `document.hidden` loop pause on `visibilitychange` / `pagehide` so audio and battery pause cleanly when minimizing Brave.
+  - Multi-touch reset hooks in `src/input/input.js` (`clearInput()` clears active `pointerId`s and `dirState`), `preventDefault()` on joystick, and WebGL `webglcontextlost`/`webglcontextrestored` handling in `src/engine/renderer.js`.
+  - Extra safe-edge margins (`24px` + `env(safe-area-inset-*)`), `touch-action: none` on HUD controls, and `overscroll-behavior: contain` on overlays.
+- **Stage 26 — Mission Framework & Retro Banner Cards**:
+  - Reusable state machine (`src/missions/engine.js`): `idle` → `briefing` → `active` → `passed` / `failed` with `registerMission(def)`, shared pulsing marker rings & vertical beacons, automatic GPS route pinning, and clean fail/retry reset (restores HP, clears wanted stars, removes temporary meshes & GPS pins).
+  - Retro cream/ink HUD cards (`src/ui/missionHud.js`, `index.html`, `src/styles/main.css`): `MISSION START` briefing card, top-center objective pill with progress/timer, `PASSED! +$` and `FAILED — RETRY` banners, and synth pass/fail/start chimes (`src/audio/audio.js`).
+  - Gold `M` mission-giver blips and pulsing objective beacon rings on the minimap (`src/ui/minimap.js`).
+  - Repeatable starter test mission **KEY LENTO ERRAND** (`src/missions/m00_test.js`) triggered from Brian's marker beside Dot's Diner (`$250` reward, 2 checkpoints with GPS routing).
+
+## [0.12.0] — 2027-01-02 (Stage 25: Automatic Day/Night World Illumination)
+### Added
+- **24-hour automatic lighting cycle** (`src/config/lighting.js`, `src/world/lighting.js`): Full 20-minute cycle (`0.02 h/s`) smoothly interpolating through Night (`0x19184a` indigo-purple with readable bounce shadows), Dawn, Morning, Day, Golden Sunset, and Violet Dusk; exposes `Light.period`.
+- **Shared-material night window glow** (`src/world/nightLights.js`, `src/world/helpers.js`): Zero extra draw calls — deterministic ~68% lit ratio across residential (`winWarm` amber `#ffd67a`) and commercial/police/downtown (`winCool` cyan `#a8efff`) windows that automatically illuminate at dusk and dim at dawn.
+- **Neon shop sign halos**: Cached additive glow planes behind Dot's Diner (`EAT`/`DOT'S`), Gas Station, Strip Mall (`THRIFT`/`PAWN`/`VIDEO`/`LAUNDRY`), Bar, Police Station, Downtown towers, Fruit Stand, `MULLET'S`, and `SHRIMP`.
+- **Marina turquoise dock lights & yard pools** (`src/world/landmarks.js`): Shared `dockHead` beacons + instanced turquoise `dockGlow` pools across marina piers and the seaplane pier, plus dusk-activated pools at the police yard lamp, Dot's Diner, Gas canopy, and Bar porch.
+- **HUD clock**: Subtle warm amber tint on `#clk` during night hours.
+
+## [0.11.0] — 2027-01-01 (Police/Wanted Overhaul + Player & Vehicle Durability)
+### Changed
+- **Witness & Crime Reporting**: Hitting 1 pedestrian no longer grants an instant wanted star — triggers a `3.5–5.0 s` witness phone-call timer with floating `!` icon (`flee > 38 m` or knock witness out to cancel). Nearby cop LOS, repeated hits within `12 s`, or hitting a cop trigger stars immediately.
+- **GTA 4 + 5 + 6 Police, Wanted & Spawning** (`src/game/wanted.js`, `src/ui/minimap.js`):
+  - Off-screen spawns (`45–80 m` away, never inside camera view or straight ahead).
+  - Strict active caps: `1★` 2/0, `2★` 3/1, `3★` 5/2, `4–5★` 6/3, `6★` 7/4 (`18 s` respawn cooldown).
+  - Killable cops with white hit flash, knockback & `+$25` drop (`68 HP` patrol, `110 HP` SWAT). `1★` baton-only; `2★+` `0.60 s` telegraphed aim beam & slow visible bullets.
+  - Translucent red/blue search circle on `lastKnown`, cop sight cones (`34 m / 65°` foot, `40 m / 55°` cruiser), flashing escape timers (`12/18/25/32/40 s`, `2.2×` faster outside circle), and car-swap heat cooling (`+5 s` head start, `-20%` search radius).
+- **Player HP & Armor**: Raised max HP to `180`, added `100` max Armor bar (`#armw`/`#armb`, absorbs damage first, Pawn Shop `$60 -> +50`, 2 world pickups), `#hitflash` red edge vignette, and `0.55 s` hit i-frames. Dot's Diner meal heals `+75 HP` (`$15`).
+- **Class-Scaled Vehicle HP & Fair Damage Physics** (`src/config/vehicles.js`, `src/vehicles/vehicles.js`): Light `120–160`, Standard `240–300`, Sturdy/Sports/Boats `320–420`, Heavy/Emergency `450–650`, Armored `750–1000`. Added `6.0 m/s` min impact speed, `0.35 s` per-hit cooldown, `22% maxHp` single-hit cap, and progressive stages (`>60%` clean, `35–60%` white smoke, `15–35%` dark smoke + `0.84×` speed cap, `1–15%` hood fire `5.5–7.5 s` fuse, `0%` wrecked shell).
+
+## [0.10.0] — 2027-01-01 (Stage X2: Clean Contextual Mobile Controls)
+### Changed
+- **Decoupled Aim & Shoot**: Dragging the right-side `AIM` stick strictly rotates the player and reticle — outer-ring auto-fire is removed. Only the dedicated `SHOOT` button fires weapons on mobile (PC left-click / `F` unchanged).
+- **Strict contextual buttons**:
+  - Unarmed on foot (`FISTS` / `BAT`): hides `AIM` and `RLD`, showing a crisp `PUNCH` (or `SWING`) button.
+  - Holding a gun on foot: shows `AIM` + `SHOOT` + `RLD` + weapon card.
+  - Vehicles: teal `ENTER` near cars, blue `BOARD` near boats, red `EXIT` inside vehicles.
+- **2 clean mobile Driving modes** (`Settings → CONTROLS → STEER:`):
+  - `STICK / WHEEL`: Left-side steering wheel/joystick is strictly steer-only (vertical movement never triggers gas/brake).
+  - `ARROWS`: Crisp `◀` / `▶` steering buttons on the left.
+  - In both modes, the right side always displays `GAS`, `BRAKE/REV`, and `DRIFT`.
+
+## [0.9.0] — 2027-01-01 (Stage X1: Pacing, Progression & Fair Police Balance)
+### Changed
+- **Start unarmed**: New saves start with `FISTS` only (`owned: ['fists']`), `$50` cash, and `150` max HP (`Save` migrates `owned` safely). Locked weapons stay visible in the playing-card deck with `LOCK $price` badges and cannot be equipped or cycled until bought.
+- **Fair police escalation** (`src/game/wanted.js`):
+  - `1★`: Officers chase on foot to arrest with gentle baton taps (`6` dmg on cooldown) — **no instant gunfire**.
+  - `2★+`: Officers show a **telegraphed aim warning beam** (`0.55s`) before firing **slow, visible, dodgable enemy projectiles** (`24–32 m/s`) with moderate spread and slower fire rates (`2.4s` at `2★`).
+  - Forgiving **lose-stars cooldown** (`5.5 + stars * 1.4` s out of LOS) awards a clean-escape cash bonus (`+$25 * stars`).
+- **Player survivability**: Raised max HP to `150` with `0.85s` hit invulnerability frames (i-frames) and visible blink feedback.
+### Added
+- `src/game/shops.js` — **Dot's Diner** meal recovery (`$15` → `+60 HP`), **Pawn & Gun Shop** overlay (`#shop`) for unlocking weapons and buying ammo packs, and `12` respawning world pickups (`8` cash bundles + `4` medkits).
+
+## [0.8.0] — 2027-01-01 (Stage 24: Remade Weapon & Firing System)
+### Added
+- Full 7-card weapon roster in `src/player/weapons.js` (Fists, Bat, Pistol, SMG, Revolver, Shotgun, Rifle) with real magazines, reserve ammo, timed reload (`R` / `RLD` / auto-reload), forward-aligned 3D gun props, and `DMG`/`ROF`/`RNG` stat bars on cards.
+- `src/player/combat.js` — rebuilt with visible glowing flying projectiles (swept segment collision), bright pixel muzzle flash + additive ground glow disc, bouncing brass shells, sweeping melee slash arcs, dynamic bloom, arm recoil kick, world-space & projected HUD hit markers, and micro screen shake.
+- Target-aware 16-dir sightline (`src/player/aim.js`: cream clear, amber vehicle, red NPC/officer) and twin-stick outer-ring auto-fire on `#aimpad`.
+### Fixed
+- Buffered firing (`In.fireQueued`) across PC left-click / `F`, mobile canvas tap, `FIRE` button, and gamepad `RT` so quick clicks and taps never drop between frames.
+- Default new-game weapon changed to `PISTOL` (`12/72`) so clicking immediately fires a visible round.
+- Fixed 3D held gun orientation inside `P.g.userData.AR` local space so barrels point straight forward along the aim line.
+
 ## [0.7.0] — 2026-12-28 (Stage 5: Night Headlights, Brake Lights & Lamp Glow Pools + 52-Stage Roadmap)
 ### Added
 - `src/world/nightLights.js` — shared additive/emissive materials (zero extra `PointLight`s for mobile FPS): radial warm street-lamp ground glow pools, elongated vehicle headlight beam cones, bright emissive headlight/taillight lenses, brake/reverse lens states, and `isNightHour()` / `computeNightFactor()` activating at `hour >= 18 || hour < 6` (with smooth 30-min twilight ramps).

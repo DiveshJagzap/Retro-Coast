@@ -1,7 +1,9 @@
+import * as THREE from 'three';
 import { person, swing } from '../characters/person.js';
 import { KEY_LENTO } from '../data/key-lento/index.js';
 import { getPedNeighbors, nearestPedNode } from '../data/key-lento/pedGraph.js';
 import { PI, pick, rnd } from '../core/util.js';
+import { P } from '../player/player.js';
 import { Veh } from '../vehicles/vehicles.js';
 import { LM, elev, land, queryCols } from '../world/geometry.js';
 import { sign } from '../world/helpers.js';
@@ -16,6 +18,28 @@ import { sign } from '../world/helpers.js';
 const COP_ROLES = new Set(['cop-patrol', 'cop-traffic', 'detective', 'swat', 'officer-desk']);
 const STEER_ANGLES = [0, 0.72, -0.72, 1.48, -1.48, 2.25, -2.25];
 const MAX_WITNESS_REPORTS = 24;
+const CALL_BAR_GEO = new THREE.BoxGeometry(0.16, 0.44, 0.16);
+const CALL_DOT_GEO = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+const CALL_MAT_WARN = new THREE.MeshBasicMaterial({ color: 0xf9c74f });
+const CALL_MAT_HOT = new THREE.MeshBasicMaterial({ color: 0xff4d4d });
+
+function ensureCallIcon(n) {
+  if (n.callIcon) return n.callIcon;
+  const grp = new THREE.Group();
+  const bar = new THREE.Mesh(CALL_BAR_GEO, CALL_MAT_WARN);
+  bar.position.y = 0.24;
+  const dot = new THREE.Mesh(CALL_DOT_GEO, CALL_MAT_WARN);
+  dot.position.y = -0.14;
+  bar.castShadow = dot.castShadow = false;
+  grp.add(bar, dot);
+  grp.position.set(0, 2.55, 0);
+  grp.visible = false;
+  if (n.g) n.g.add(grp);
+  n.callIcon = grp;
+  n._callBar = bar;
+  n._callDot = dot;
+  return grp;
+}
 
 function isBlocked(x, z, r = 0.42) {
   if (!land(x, z)) return true;
@@ -71,6 +95,7 @@ export const NPC = {
   witnessReports: [],
   alertCount: 0,
   onWitness: null,
+  onCallComplete: null,
   onPedHit: null,
 
   build(cfg = KEY_LENTO.npcs, area = KEY_LENTO) {
@@ -218,6 +243,67 @@ export const NPC = {
       if (typeof this.onWitness === 'function') this.onWitness(report);
     }
     return { witnesses, fled };
+  },
+
+  // Start a 3.5-5.0 s calling-police witness timer (player can flee > 38 m or knock witness out to cancel)
+  startWitnessCall(x, z, kind = 'HIT PEDESTRIAN', radius = 26) {
+    let best = null;
+    let bestD = radius;
+    for (let i = 0; i < this.list.length; i++) {
+      const n = this.list[i];
+      if (n.special) continue;
+      const d = Math.hypot(n.x - x, n.z - z);
+      if (d < bestD && !(n.callT > 0)) {
+        if (n.isCop && d <= 28) return { copDirect: true, witness: n };
+        bestD = d;
+        best = n;
+      }
+    }
+    if (!best) return { copDirect: false, witness: null };
+    best.threatX = x;
+    best.threatZ = z;
+    best.state = 'WITNESS';
+    best.callKind = kind;
+    best.callT = rnd(3.5, 5.0);
+    best.callMaxT = best.callT;
+    best.stateT = best.callT + 0.4;
+    best.witnessed = true;
+    best.reJoin = best.mv === 1;
+    best.yaw = Math.atan2(x - best.x, z - best.z);
+    const icon = ensureCallIcon(best);
+    icon.visible = true;
+    return { copDirect: false, witness: best };
+  },
+
+  // Stage 24: Weapon impact knockback, hop, brief hit cooldown & panic flee (cancels pending 911 call)
+  hitNpc(n, dmg = 20, kx = 0, kz = 0) {
+    if (!n || n.special) return false;
+    if (n.callIcon) n.callIcon.visible = false;
+    n.callT = 0;
+    n.callKind = null;
+    const len = Math.hypot(kx, kz);
+    const pushDist = Math.min(2.2, 0.35 + len * 0.22);
+    if (len > 0.05) {
+      const ux = kx / len, uz = kz / len;
+      const nx = n.x + ux * pushDist;
+      const nz = n.z + uz * pushDist;
+      if (!isBlocked(nx, nz, 0.36)) {
+        n.x = nx;
+        n.z = nz;
+      }
+      n.yaw = Math.atan2(ux, uz);
+    }
+    n.hp = Math.max(0, (n.hp == null ? 60 : n.hp) - dmg);
+    n.state = 'FLEE';
+    n.stateT = Math.max(n.stateT || 0, 5.2);
+    n.hitCd = 0.28;
+    n.reJoin = n.mv === 1;
+    n.y = elev(n.x, n.z) + 0.34;
+    if (n.g) {
+      n.g.position.set(n.x, n.y, n.z);
+      n.g.rotation.y = n.yaw;
+    }
+    return true;
   },
 
   update(dt) {
@@ -383,12 +469,41 @@ export const NPC = {
         g.rotation.y = n.yaw;
         swing(g, 0, 0);
 
-        if (n.stateT <= 0) {
+        if (n.callT > 0) {
+          const pDist = Math.hypot(P.x - n.x, P.z - n.z);
+          if (pDist > 38) {
+            // Player fled before witness finished calling police!
+            n.callT = 0;
+            n.callKind = null;
+            if (n.callIcon) n.callIcon.visible = false;
+            n.witnessed = false;
+            n.state = n.mv ? 'WALK' : 'IDLE';
+            continue;
+          }
+          n.callT -= dt;
+          const icon = ensureCallIcon(n);
+          icon.visible = true;
+          const urgent = n.callT < 1.4;
+          const mat = urgent ? CALL_MAT_HOT : CALL_MAT_WARN;
+          if (n._callBar) n._callBar.material = mat;
+          if (n._callDot) n._callDot.material = mat;
+          icon.position.y = 2.55 + Math.sin(performance.now() * 0.012) * 0.10;
+          if (n.callT <= 0) {
+            const kind = n.callKind || 'HIT PEDESTRIAN';
+            n.callKind = null;
+            icon.visible = false;
+            n.witnessed = false;
+            n.state = n.mv ? 'WALK' : 'IDLE';
+            if (typeof this.onCallComplete === 'function') this.onCallComplete(kind, n.threatX, n.threatZ, n);
+          }
+        } else if (n.stateT <= 0) {
+          if (n.callIcon) n.callIcon.visible = false;
           n.witnessed = false;
           n.state = n.mv ? 'WALK' : 'IDLE';
         }
         continue;
       }
+      if (n.callIcon && n.callIcon.visible) n.callIcon.visible = false;
 
       // Standing NPCs returning home gently after dodging/fleeing
       if (!n.mv) {

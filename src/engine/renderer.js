@@ -7,6 +7,17 @@ import { TM } from './textures.js';
 
 const glCanvas = $('gl');
 export const rend = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: false, powerPreference: 'high-performance' });
+export const renderState = { internalW: 1280, internalH: 720, px: 1, pixelMode: false, contextLost: false };
+if (glCanvas && glCanvas.addEventListener) {
+  glCanvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    renderState.contextLost = true;
+  }, false);
+  glCanvas.addEventListener('webglcontextrestored', () => {
+    renderState.contextLost = false;
+    resize();
+  }, false);
+}
 rend.shadowMap.enabled = true;
 rend.shadowMap.type = THREE.PCFSoftShadowMap;
 if (rend.capabilities && typeof rend.capabilities.getMaxAnisotropy === 'function') {
@@ -33,12 +44,9 @@ Object.assign(sun.shadow.camera, {
   far: 170
 });
 
-// Live render buffer state used by pixel-snapping camera.
-export const renderState = { internalW: 1280, internalH: 720, px: 1, pixelMode: false };
-
 export function resize() {
-  const w = Math.max(1, innerWidth);
-  const h = Math.max(1, innerHeight);
+  const w = Math.max(1, Number.isFinite(innerWidth) ? innerWidth : 1);
+  const h = Math.max(1, Number.isFinite(innerHeight) ? innerHeight : 1);
   const a = w / h;
   const preset = Q[Save.d.q] || Q.HIGH;
   const pixelMode = Boolean(Save.d.pixelMode);

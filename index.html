@@ -8,6 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<meta name="google-site-verification" content="1eOhdsqsdO76vs8Z9pWQH2aWVz3vi2yNYMQMHPoKbO0" />
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -36,6 +37,7 @@
   <!-- Top Right: Wanted Stars + Health + Cash + Quick Buttons -->
   <div id="tr">
     <div id="st"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="armw" title="Player Armor"><div id="armb"></div></div>
     <div id="hpw" title="Player Health"><div id="hpb"></div></div>
     <b id="cash">$0</b>
     <div id="tr-btns">
@@ -46,9 +48,10 @@
     </div>
     <div id="wcard-wrap">
       <button id="wcard-prev" class="warr" title="Previous Weapon ([)" aria-label="Previous Weapon">◀</button>
-      <button id="wcard-btn" class="pcard-mini tone-dark" title="Weapon Deck (Tab / 1-5)" aria-label="Open Weapon Cards"></button>
+      <button id="wcard-btn" class="pcard-mini tone-dark" title="Weapon Deck (Tab / 1-7)" aria-label="Open Weapon Cards"></button>
       <button id="wcard-next" class="warr" title="Next Weapon (])" aria-label="Next Weapon">▶</button>
     </div>
+    <button id="rld-btn" title="Reload (R)" aria-label="Reload Weapon">RLD</button>
   </div>
 
   <div id="wdeck" aria-hidden="true"></div>
@@ -56,11 +59,29 @@
   <!-- Top Center: Context Prompt / Speedometer -->
   <div id="pr" class="px"></div>
   <div id="spdbox" class="px">
-    <div id="spd-top"><b id="spd-val">0</b><span>KM/H</span><span id="spd-name">SEDAN</span></div>
+    <div id="spd-top"><b id="spd-val">0</b><span>KM/H</span><span id="alt-box" style="display:none">ALT <b id="alt-val">0</b>m</span><span id="spd-name">SEDAN</span></div>
     <div id="vhp-w"><div id="vhp-b"></div></div>
   </div>
+  <button id="air-drop" class="act-drop px" style="display:none" aria-label="Drop Package">DROP [G]</button>
 
+  <div id="m-obj" class="px" aria-live="polite">
+    <div id="mo-top"><b id="mo-title"></b><span id="mo-prog"></span><span id="mo-time"></span></div>
+    <div id="mo-text"></div>
+  </div>
+  <div id="m-banner" class="m-banner px" aria-live="assertive">
+    <div id="m-ban-t">MISSION START</div>
+    <div id="m-ban-s"></div>
+  </div>
   <div id="toast" class="px"></div>
+  <div id="hitflash" aria-hidden="true"></div>
+  <div id="hitmark" aria-hidden="true">
+    <svg viewBox="0 0 36 36">
+      <line x1="5" y1="5" x2="13" y2="13"/>
+      <line x1="31" y1="5" x2="23" y2="13"/>
+      <line x1="5" y1="31" x2="13" y2="23"/>
+      <line x1="31" y1="31" x2="23" y2="23"/>
+    </svg>
+  </div>
 
   <!-- Left Touch Zone: Joystick OR D-Pad OR Steer Arrows -->
   <div id="lctl" class="touch-zone">
@@ -84,14 +105,20 @@
     <button id="use" class="act-use">USE</button>
     <div id="rctl-main">
       <div id="aimpad" data-modes="walk" aria-label="Aim Pad"><div id="aimknob"></div><span>AIM</span></div>
+      <button id="fire" class="act-fire" data-hold="FireBtn" data-modes="walk" aria-label="Shoot Weapon">SHOOT</button>
       <button id="run" class="act-run" data-hold="ShiftLeft" data-modes="walk">RUN</button>
-      <button id="drift" class="act-brk" data-hold="Space" data-modes="drive">BRK</button>
-      <button id="rev" class="act-rev" data-hold="KeyS" data-modes="drive">REV</button>
-      <button id="gas" class="act-gas" data-hold="KeyW" data-modes="drive">GAS</button>
+      <button id="drift" class="act-brk" data-hold="Space" data-modes="drive">DRIFT</button>
+      <div id="air-col" data-modes="air" style="display:none">
+        <button id="air-up" class="act-air-up" data-hold="AirUp" data-modes="air" aria-label="Ascend">UP</button>
+        <button id="air-down" class="act-air-dn" data-hold="AirDown" data-modes="air" aria-label="Descend">DOWN</button>
+        <button id="air-land" class="act-air-land" data-hold="AirLand" data-modes="air" aria-label="Auto Land">LAND</button>
+      </div>
+      <button id="rev" class="act-rev" data-hold="KeyS" data-modes="drive air">BRAKE<small>REV</small></button>
+      <button id="gas" class="act-gas" data-hold="KeyW" data-modes="drive air">GAS</button>
     </div>
   </div>
 
-  <div id="hint" class="px">Move: stick / WASD • E / USE: enter vehicle <button id="hx">OK</button></div>
+  <div id="hint" class="px">Move: stick / WASD • Shift: sprint • E / USE: enter vehicle <button id="hx">OK</button></div>
 </div>
 
 <!-- Title Screen -->
@@ -117,7 +144,7 @@
       DRIVE: W/S or RT/LT, A/D steer, Space/B brake, E/X enter-exit<br>
       PAUSE: Esc / P / Start / MENU button
     </div>
-    <div class="ver-tag">v0.4.1 • KEY LENTO • RETRO GUI</div>
+    <div class="ver-tag">v0.17.0 • KEY LENTO • RETRO GUI</div>
   </div>
 </div>
 
@@ -220,32 +247,39 @@
 
     <div class="htab-pane on px" data-hpane="touch">
       <div class="ctrl-row"><b>MOVE</b><span>Left Stick or D-Pad (change in Settings)</span></div>
-      <div class="ctrl-row"><b>AIM</b><span>Drag right-side AIM pad (16-dir snap)</span></div>
-      <div class="ctrl-row"><b>WEAPONS</b><span>Tap top-right playing card or ◀ ▶ arrows</span></div>
+      <div class="ctrl-row"><b>AIM (WITH GUN)</b><span>Drag AIM pad to rotate reticle (no auto-fire)</span></div>
+      <div class="ctrl-row"><b>SHOOT / PUNCH</b><span>Tap or hold SHOOT (or PUNCH / SWING melee)</span></div>
+      <div class="ctrl-row"><b>WEAPONS / RLD</b><span>Tap playing card, ◀ ▶ arrows, or RLD</span></div>
       <div class="ctrl-row"><b>SPRINT</b><span>Hold RUN while walking</span></div>
-      <div class="ctrl-row"><b>ENTER / EXIT</b><span>Tap USE when near a vehicle</span></div>
-      <div class="ctrl-row"><b>DRIVE</b><span>GAS / REV / BRK + Stick or ◀ ▶ arrows</span></div>
-      <div class="ctrl-row"><b>MULTITOUCH</b><span>All buttons work at the same time</span></div>
+      <div class="ctrl-row"><b>ENTER / BOARD</b><span>Teal ENTER (car) • Blue BOARD (boat) • Red EXIT</span></div>
+      <div class="ctrl-row"><b>DRIVE STEER</b><span>Settings → STEER: STICK / WHEEL (steer-only) or ARROWS</span></div>
+      <div class="ctrl-row"><b>DRIVE PEDALS</b><span>Right side: GAS, BRAKE/REV, and DRIFT handbrake</span></div>
+      <div class="ctrl-row"><b>FLY (HELI/PLANE)</b><span>GAS + UP takeoff • DOWN descend • LAND auto-settle</span></div>
     </div>
 
     <div class="htab-pane px" data-hpane="kb">
       <div class="ctrl-row"><b>MOVE / STEER</b><span>WASD or Arrow Keys</span></div>
-      <div class="ctrl-row"><b>AIM</b><span>Move mouse cursor (16-dir snap)</span></div>
-      <div class="ctrl-row"><b>WEAPONS</b><span>1–5 direct • Tab deck • [ ] cycle cards</span></div>
-      <div class="ctrl-row"><b>RUN</b><span>Left / Right Shift</span></div>
+      <div class="ctrl-row"><b>AIM</b><span>Move mouse cursor (16-dir target lock)</span></div>
+      <div class="ctrl-row"><b>FIRE / ATTACK</b><span>Left Click / Hold or F key</span></div>
+      <div class="ctrl-row"><b>WEAPONS</b><span>1–7 direct • Scroll wheel • Tab deck • [ ]</span></div>
+      <div class="ctrl-row"><b>RELOAD</b><span>R key (auto-reloads when mag hits 0)</span></div>
+      <div class="ctrl-row"><b>SPRINT / RUN</b><span>Hold Shift (or Right Ctrl) while walking</span></div>
       <div class="ctrl-row"><b>HANDBRAKE</b><span>Space</span></div>
       <div class="ctrl-row"><b>ENTER / EXIT</b><span>E or Enter</span></div>
+      <div class="ctrl-row"><b>FLY (HELI/PLANE)</b><span>W/GAS takes off • Space/Shift climb • C dive • L land • G drop</span></div>
       <div class="ctrl-row"><b>QUICK KEYS</b><span>Esc / P pause • M map • N mute • Q quality</span></div>
     </div>
 
     <div class="htab-pane px" data-hpane="pad">
       <div class="ctrl-row"><b>MOVE / STEER</b><span>Left Stick or D-Pad</span></div>
       <div class="ctrl-row"><b>AIM</b><span>Right Stick (16-dir snap)</span></div>
+      <div class="ctrl-row"><b>FIRE / ATTACK</b><span>RT trigger while on foot</span></div>
       <div class="ctrl-row"><b>WEAPONS</b><span>LB / RB bumpers cycle playing cards</span></div>
       <div class="ctrl-row"><b>RUN</b><span>A / Cross</span></div>
       <div class="ctrl-row"><b>GAS / REVERSE</b><span>RT / LT triggers (or Up / Down)</span></div>
       <div class="ctrl-row"><b>HANDBRAKE</b><span>B / Circle</span></div>
       <div class="ctrl-row"><b>ENTER / EXIT</b><span>X / Y (or Square / Triangle)</span></div>
+      <div class="ctrl-row"><b>FLY (HELI/PLANE)</b><span>A ascend • B descend • RT/LT throttle</span></div>
       <div class="ctrl-row"><b>PAUSE</b><span>Start / Menu button</span></div>
     </div>
 
@@ -269,6 +303,45 @@
     </div>
     <canvas id="fm-cv"></canvas>
     <div id="fm-foot">Tap map or icon to set GPS • Drag to pan • Pinch / scroll to zoom</div>
+  </div>
+</div>
+
+<!-- Pawn & Gun Shop Overlay (Stage X1) -->
+<div id="shop" class="ov">
+  <div class="panel-card wide-card">
+    <h2>PAWN &amp; GUN SHOP</h2>
+    <div class="shop-bar">CASH: <b id="shop-cash">$0</b></div>
+    <div id="shop-list"></div>
+    <button id="shop-close" class="btn-primary">CLOSE</button>
+  </div>
+</div>
+
+<!-- Mission Briefing Overlay (Stage 26) -->
+<div id="m-brief" class="ov">
+  <div class="panel-card m-card tone-start">
+    <h2 id="mb-tag">MISSION START</h2>
+    <div id="mb-title" class="m-title">MISSION</div>
+    <div id="mb-giver" class="m-giver"></div>
+    <div id="mb-desc" class="m-desc px"></div>
+    <div id="mb-reward" class="m-rew">REWARD: $0</div>
+    <div class="btn-row">
+      <button id="mb-cancel">CANCEL</button>
+      <button id="mb-start" class="btn-primary">START</button>
+    </div>
+  </div>
+</div>
+
+<!-- Mission Result Overlay (Stage 26) -->
+<div id="m-result" class="ov">
+  <div class="panel-card m-card">
+    <h2 id="mr-head">PASSED!</h2>
+    <div id="mr-title" class="m-title">MISSION</div>
+    <div id="mr-reason" class="m-desc px"></div>
+    <div class="btn-row">
+      <button id="mr-free">FREE ROAM</button>
+      <button id="mr-retry" class="btn-primary">RETRY</button>
+      <button id="mr-ok" class="btn-primary" style="display:none">OK</button>
+    </div>
   </div>
 </div>
 

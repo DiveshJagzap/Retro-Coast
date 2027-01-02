@@ -478,9 +478,18 @@ export function veh(t, x, z, h, col) {
     addSmoothHull(finM, 0.025);
     g.add(finM);
     cyl(g, 0.14, 0.48, DARK, 0.2, 2.40, 0);
-    part(g, 7.2, 0.06, 0.24, DARK, 0.2, 2.64, 0);
-    part(g, 0.24, 0.06, 7.2, DARK, 0.2, 2.64, 0);
-    part(g, 0.08, 1.15, 0.12, DARK, -4.18, 1.25, 0.20);
+    const mainRotor = new THREE.Group();
+    mainRotor.position.set(0.2, 2.64, 0);
+    part(mainRotor, 7.2, 0.06, 0.24, DARK, 0, 0, 0);
+    part(mainRotor, 0.24, 0.06, 7.2, DARK, 0, 0, 0);
+    g.add(mainRotor);
+    g.userData.mainRotor = mainRotor;
+    const tailRotor = new THREE.Group();
+    tailRotor.position.set(-4.18, 1.25, 0.20);
+    part(tailRotor, 0.08, 1.15, 0.12, DARK, 0, 0, 0);
+    part(tailRotor, 0.08, 0.12, 1.15, DARK, 0, 0, 0);
+    g.add(tailRotor);
+    g.userData.tailRotor = tailRotor;
   } else {
     // --- ALL 4-WHEEL VEHICLES (Carved wheel arches + smooth normal hull + framed cabin) ---
     const bGeo = carBodyGeo(`cb2_${st}_${L}_${W}_${bh}_${ws.r}`, s, y0, ws);
@@ -711,12 +720,8 @@ export function veh(t, x, z, h, col) {
     }
   }
 
-  // Stage 16: Class-based maxHp & damage/wreck state
-  const maxHp = st === 'firetruck' || st === 'swat' ? 220
-    : st === 'dumptruck' || st === 'schoolbus' || st === 'garbage' || st === 'flatbed' || st === 'monstercar' ? 180
-    : st === 'ambulance' || st === 'towtruck' || st === 'suv' || st === 'van' || st === 'pickup' || st === 'limo' || st === 'yacht' ? 140
-    : s.bike || st === 'buggy' || st === 'jetski' || st === 'inflatable' || st === 'golfcart' ? 70
-    : 100;
+  // Class-scaled maxHp from src/config/vehicles.js VT table
+  const maxHp = s.hp || 270;
 
   const v = {
     g, x, z, h, vx: 0, vz: 0, s, hp: maxHp, maxHp, dmgCd: 0, smokeCd: 0, fireCd: 0, dmgStage: 0,
@@ -725,6 +730,12 @@ export function veh(t, x, z, h, col) {
     r: s.L / 2, drv: false, stuck: 0, boat: b, name: s.n, sx: x, sz: z,
     tailMeshes: g.userData.tailMeshes || [],
     brakeMeshes: g.userData.brakeMeshes || [],
+    mainRotor: g.userData.mainRotor || null,
+    tailRotor: g.userData.tailRotor || null,
+    prop: g.userData.prop || null,
+    alt: 0,
+    vy: 0,
+    rotorSpin: 0,
     lightState: 'idle'
   };
   Veh.list.push(v);

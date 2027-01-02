@@ -10,12 +10,15 @@ import { Weapons } from '../player/weapons.js';
 import { CS, openSet, ov, toast, uiSet } from './ui.js';
 import { FullMap } from './fullmap.js';
 import { WeaponHUD } from './weaponCard.js';
+import { Missions } from '../missions/engine.js';
 
 function bindTabs(containerId, btnAttr, paneAttr) {
   const wrap = $(containerId);
   if (!wrap) return;
   wrap.querySelectorAll(`[${btnAttr}]`).forEach(btn => {
     btn.onclick = () => {
+      Aud.unlock();
+      Aud.uiClick();
       Controls.haptic(5);
       const target = btn.getAttribute(btnAttr);
       wrap.querySelectorAll(`[${btnAttr}]`).forEach(b => b.classList.toggle('on', b === btn));
@@ -59,7 +62,7 @@ export function bindUI() {
 
   // Controls tab
   $('swlk').onclick = () => { Save.d.moveMode = Save.d.moveMode === 'dpad' ? 'stick' : 'dpad'; uiSet(); Save.store(); };
-  $('sdr').onclick = () => { const order = ['pedals', 'arrows', 'stick']; Save.d.driveMode = order[(order.indexOf(Save.d.driveMode || 'pedals') + 1) % order.length]; uiSet(); Save.store(); };
+  $('sdr').onclick = () => { Save.d.driveMode = Save.d.driveMode === 'arrows' ? 'stick' : 'arrows'; uiSet(); Save.store(); };
   $('sc').onclick = () => { const d = Save.d; d.cs = CS[(CS.indexOf(d.cs) + 1) % CS.length]; uiSet(); resize(); Save.store(); };
   $('stm').onclick = () => {
     const order = ['auto', 'always', 'off'];
@@ -85,7 +88,7 @@ export function bindUI() {
   $('ss').oninput = e => { Save.d.vs = +e.target.value / 100; uiSet(); };
   $('sw').oninput = e => { Save.d.va = +e.target.value / 100; uiSet(); };
   $('sx').onclick = $('snd').onclick = () => { Save.d.mute = Save.d.mute ? 0 : 1; uiSet(); Save.store(); };
-  $('stest').onclick = () => { Aud.init(); Aud.bump(6); Controls.haptic(10); toast('SOUND TEST'); };
+  $('stest').onclick = () => { Aud.unlock(); Aud.bump(12); Controls.haptic(10); toast('SOUND TEST'); };
 
   // Save slider changes on release
   ['sf', 'su', 'sop', 'sdz', 'sm', 'ss', 'sw'].forEach(i => $(i).onchange = () => Save.store());
@@ -94,16 +97,37 @@ export function bindUI() {
   $('sdef').onclick = () => {
     Object.assign(Save.d, {
       fov: 100, uiScale: 1, ctrlOpacity: 1, deadzone: 0.15, pixelMode: 0,
-      moveMode: 'stick', driveMode: 'pedals', swapSides: 0,
+      moveMode: 'stick', driveMode: 'stick', swapSides: 0,
       haptics: 1, showFps: 0, showMm: 1, showHints: 1, aimLine: 1,
       touchMode: 'auto', cs: 1, auto: 1, vm: 0.8, vs: 0.8, va: 0.5, mute: 0
     });
     setQ('HIGH'); uiSet(); resize(); Save.store(); toast('SETTINGS RESET');
   };
 
-  // HUD action buttons
-  $('use').addEventListener('pointerdown', e => { e.preventDefault(); Controls.haptic(10); Game.use(); });
-  addEventListener('pointerdown', () => Aud.init(), { once: true });
+  // HUD action buttons & first-tap mobile Web Audio unlock
+  $('use').addEventListener('pointerdown', e => { e.preventDefault(); Aud.unlock(); Aud.uiClick(); Controls.haptic(10); Game.use(); });
+  const ad = $('air-drop');
+  if (ad) ad.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Aud.unlock(); Aud.uiClick(); Controls.haptic(14); Missions.triggerAction(); });
+
+  const tryUnlockAudio = () => {
+    if (Aud.unlock() && Aud.c && Aud.c.state === 'running') {
+      removeEventListener('pointerdown', tryUnlockAudio);
+      removeEventListener('touchstart', tryUnlockAudio);
+      removeEventListener('keydown', tryUnlockAudio);
+    }
+  };
+  addEventListener('pointerdown', tryUnlockAudio, { passive: true });
+  addEventListener('touchstart', tryUnlockAudio, { passive: true });
+  addEventListener('keydown', tryUnlockAudio);
+
+  // Crisp retro UI click on menu/tab/settings/HUD corner buttons
+  document.addEventListener('click', e => {
+    const btn = e.target && e.target.closest && e.target.closest('.panel-card button, #tr-btns button, #fm-btns button');
+    if (btn && btn.id !== 'stest') {
+      Aud.unlock();
+      Aud.uiClick();
+    }
+  });
 
   // Pause, manual device save, JSON export/import & inline reset confirmation
   $('mn').onclick = () => Game.pause(true);
@@ -178,8 +202,16 @@ export function bindUI() {
   addEventListener('resize', resize);
   addEventListener('orientationchange', () => setTimeout(resize, 200));
   const flushSave = () => { if (Game.playing) Game.save(false); else Save.store(); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { flushSave(); if (Game.playing) Game.pause(true); } });
-  addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      flushSave();
+      Aud.suspend();
+      if (Game.playing) Game.pause(true);
+    } else if (!Game.paused) {
+      Aud.resume();
+    }
+  });
+  addEventListener('pagehide', () => { flushSave(); Aud.suspend(); });
   addEventListener('beforeunload', flushSave);
 
   setQ(Save.d.q);

@@ -5,6 +5,7 @@ import { scene } from '../engine/renderer.js';
 import { TM } from '../engine/textures.js';
 import { COL, NOGO } from './geometry.js';
 import { addHull } from './outline.js';
+import { getNeonGlowMat, getNightMats, registerNeonGlow, registerSignMat } from './nightLights.js';
 
 export const EM = new THREE.LineBasicMaterial({ color: 0x1b1024 });
 export const UB = new THREE.BoxGeometry(1, 1, 1);
@@ -45,8 +46,8 @@ export function plane(w, d, k, col, x, y, z) {
   return m;
 }
 
-// High-clarity 256px-wide retro shop sign with bold #1b1024 ink border & drop shadow.
-export function sign(txt, fg, bg, w, h, x, y, z, ry) {
+// High-clarity 256px-wide retro shop sign with bold #1b1024 ink border, drop shadow & optional night neon halo.
+export function sign(txt, fg, bg, w, h, x, y, z, ry, opts = null) {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = Math.max(48, Math.round(256 * h / w));
@@ -73,14 +74,24 @@ export function sign(txt, fg, bg, w, h, x, y, z, ry) {
   t.minFilter = TM.pixelMode ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = !TM.pixelMode;
   t.needsUpdate = true;
-  const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: t })
-  );
+  const mat = new THREE.MeshBasicMaterial({ map: t });
+  registerSignMat(mat);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
   m.position.set(x, y, z);
   m.rotation.y = ry || 0;
   m.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w, h)), EM));
   scene.add(m);
+
+  if (opts && opts.neon) {
+    const gm = getNeonGlowMat(opts.neon);
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.95, h * 2.45), gm);
+    halo.position.set(0, 0, -0.06);
+    halo.castShadow = false;
+    halo.receiveShadow = false;
+    halo.visible = false;
+    m.add(halo);
+    registerNeonGlow(halo);
+  }
   return m;
 }
 
@@ -95,12 +106,14 @@ function trimBox(p, w, h, d, mat, x, y, z) {
   return m;
 }
 
-// Recessed 3D framed window with deep outer jambs, lintel, projecting sill, mullions, glass sheen & optional shutters.
+// Recessed 3D framed window with deep outer jambs, lintel, projecting sill, mullions, glass sheen, night glow & optional shutters.
 export function wins(n, gap, w, h, x, y, z, col, opts = {}) {
   const frameMat = TM.m('plain', 0x1b1024);
   const trimMat = TM.m('concrete', opts.trim || 0xdcd2be);
-  const glassMat = TM.m('plain', col || 0x3b87a6);
-  const sheenMat = TM.m('plain', 0xa6e5f2);
+  const darkGlassMat = TM.m('plain', col || 0x3b87a6);
+  const sheenDayMat = TM.m('plain', 0xa6e5f2);
+  const nm = getNightMats();
+  const litGlassMat = opts.tone === 'cool' ? nm.winCool : nm.winWarm;
   const shutterMat = opts.shutterColor ? TM.m('plain', opts.shutterColor) : null;
   const ry = opts.ry || 0;
   const depth = 0.16;
@@ -116,7 +129,13 @@ export function wins(n, gap, w, h, x, y, z, col, opts = {}) {
     }
     scene.add(wg);
 
-    // Deep dark recessed back panel + slightly recessed tinted glass
+    // Deterministic ~68% lit ratio across neighborhoods so nights look warm & lived-in (zero extra draw calls!)
+    const hash = Math.abs(Math.round(x * 7 + y * 5 + z * 11 + i * 17)) % 10;
+    const isLit = opts.lit !== undefined ? !!opts.lit : hash < 7;
+    const glassMat = isLit ? litGlassMat : darkGlassMat;
+    const sheenMat = isLit ? nm.winSheen : sheenDayMat;
+
+    // Deep dark recessed back panel + slightly recessed tinted/glowing glass
     trimBox(wg, w + 0.08, h + 0.08, 0.04, frameMat, 0, 0, -0.02);
     trimBox(wg, w - 0.04, h - 0.04, 0.03, glassMat, 0, 0, 0.01);
     trimBox(wg, w * 0.22, h * 0.78, 0.02, sheenMat, -w * 0.26, 0.02, 0.025);

@@ -27,7 +27,8 @@ export const CamC = {
   update(dt) {
     const a = 1 - Math.exp(-7 * dt);
     const la = 1 - Math.exp(-3.2 * dt);
-    const targetZoom = 1 / (1 + (P.veh ? Math.hypot(P.vx, P.vz) * 0.011 : 0));
+    const alt = P.veh ? (P.veh.alt || 0) : 0;
+    const targetZoom = 1 / (1 + (P.veh ? Math.hypot(P.vx, P.vz) * 0.011 : 0) + alt * 0.012);
     cam.zoom += (targetZoom - cam.zoom) * (1 - Math.exp(-3.5 * dt));
     cam.updateProjectionMatrix();
 
@@ -46,7 +47,7 @@ export const CamC = {
     this.z += (P.z + this.leadZ - this.z) * a;
 
     // 1-pixel camera snapping active ONLY in PIXEL MODE: ON; OFF glides silky-smooth.
-    let sx = this.x, sy = 0, sz = this.z;
+    let sx = this.x, sy = alt * 0.55, sz = this.z;
     if (this.snap && renderState.pixelMode && renderState.internalW > 0 && renderState.internalH > 0) {
       const wppX = (cam.right - cam.left) / (renderState.internalW * cam.zoom);
       const wppY = (cam.top - cam.bottom) / (renderState.internalH * cam.zoom);
