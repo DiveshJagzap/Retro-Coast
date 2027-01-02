@@ -1,5 +1,6 @@
 import './styles/main.css';
 import { Aud } from './audio/audio.js';
+import { Radio } from './audio/radio.js';
 import { CamC } from './camera/camera.js';
 import { person } from './characters/person.js';
 import { ASSET_MANIFEST } from './config/assets.js';
@@ -68,9 +69,9 @@ async function boot(){
       P.x=Save.d.x;
       P.z=Save.d.z;
     }],
-    ['Binding controls',()=>bindUI()]
+    ['Binding controls',()=>{bindUI();Radio.initFromSave()}]
   ]);
-  window.__rc=Object.assign(Game,{debug:{P,Aim,Combat,Weapons,Veh,Traffic,NPC,Wanted,Shops,Missions,Light,COL,colChunks,roadGraph:KEY_LENTO.roadGraph,pedGraph:KEY_LENTO.pedGraph,walkable,land,Save}});
+  window.__rc=Object.assign(Game,{debug:{P,Aim,Combat,Weapons,Veh,Traffic,NPC,Wanted,Shops,Missions,Light,Aud,Radio,COL,colChunks,roadGraph:KEY_LENTO.roadGraph,pedGraph:KEY_LENTO.pedGraph,walkable,land,Save}});
   requestAnimationFrame(frame);
 }
 boot().catch(reportFatal);

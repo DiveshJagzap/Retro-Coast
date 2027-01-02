@@ -1,10 +1,13 @@
+import { Radio } from '../audio/radio.js';
 import { Save } from '../core/save.js';
 import { $ } from '../core/util.js';
 import { Game } from '../game/game.js';
 import { Aim } from '../player/aim.js';
+import { P } from '../player/player.js';
 import { Weapons } from '../player/weapons.js';
+import { Veh } from '../vehicles/vehicles.js';
 
-let prevPause = false, prevUse = false, prevLb = false, prevRb = false;
+let prevPause = false, prevUse = false, prevLb = false, prevRb = false, prevDpadR = false, prevL3 = false;
 
 export const Pad = {
   x: 0,
@@ -46,20 +49,26 @@ export const Pad = {
     const ry = -dz(l.axes[3] || 0);
     Aim.setPadAim(rx, ry);
 
-    // Buttons: A=run, B=handbrake, X/Y=enter-exit, LB/RB=weapon card cycle, Start=pause
+    // Buttons: A=run, B=handbrake, X/Y=enter-exit, LB/RB=weapon card cycle, D-pad Right=radio in vehicle, Start=pause
     this.run = b(0);
     this.brk = b(1);
     const useNow = b(2) || b(3);
     const lbNow = b(4);
     const rbNow = b(5);
     const pauseNow = b(9);
+    const l3Now = b(10);
+    const dpadRNow = b(15);
     if (useNow && !prevUse && Game.playing && !Game.paused) Game.use();
     if (lbNow && !prevLb && Game.playing && !Game.paused) Weapons.cycle(-1);
     if (rbNow && !prevRb && Game.playing && !Game.paused) Weapons.cycle(1);
+    if (l3Now && !prevL3 && Game.playing && !Game.paused && P.veh) Veh.honk(P.veh, true);
+    if (dpadRNow && !prevDpadR && Game.playing && !Game.paused && P.veh) Radio.cycle(1);
     if (pauseNow && !prevPause && Game.playing) Game.pause(!Game.paused);
     prevUse = useNow;
     prevLb = lbNow;
     prevRb = rbNow;
+    prevL3 = l3Now;
+    prevDpadR = dpadRNow;
     prevPause = pauseNow;
   }
 };
@@ -141,6 +150,7 @@ export const Controls = {
     const gas = $('gas');
     const rev = $('rev');
     const drift = $('drift');
+    const horn = $('horn');
     const airUp = $('air-up');
     const airDn = $('air-down');
     const airLand = $('air-land');
@@ -166,6 +176,7 @@ export const Controls = {
     if (gas) gas.style.display = (inDrive || inAir) ? '' : 'none';
     if (rev) rev.style.display = (inDrive || inAir) ? '' : 'none';
     if (drift) drift.style.display = inDrive ? '' : 'none';
+    if (horn) horn.style.display = inDrive ? '' : 'none';
     if (airCol) airCol.style.display = inAir ? 'flex' : 'none';
     if (airUp) airUp.style.display = inAir ? '' : 'none';
     if (airDn) airDn.style.display = inAir ? '' : 'none';

@@ -15,8 +15,10 @@ import { Veh } from './vehicles.js';
 // painted A/B/C-pillars framing recessed glossy glass, sculpted V-hull boats, alloy rims,
 // class-scaled tires, and full geometry/material caching for mobile FPS.
 
-const BEAM_GEO = new THREE.PlaneGeometry(6.6, 2.5).rotateX(-PI / 2);
-const BRAKE_GLOW_GEO = new THREE.PlaneGeometry(1.7, 1.0).rotateX(-PI / 2);
+const BEAM_GEO = new THREE.PlaneGeometry(6.8, 2.5).rotateX(-PI / 2);
+const FLASH_BEAM_GEO = new THREE.PlaneGeometry(9.2, 3.2).rotateX(-PI / 2);
+const BRAKE_GLOW_GEO = new THREE.PlaneGeometry(1.75, 1.05).rotateX(-PI / 2);
+const REV_GLOW_GEO = new THREE.PlaneGeometry(1.45, 0.85).rotateX(-PI / 2);
 const UB = new THREE.BoxGeometry(1, 1, 1);
 const CYL8 = new THREE.CylinderGeometry(1, 1, 1, 8);
 const CYL6 = new THREE.CylinderGeometry(1, 1, 1, 6);
@@ -513,30 +515,64 @@ export function veh(t, x, z, h, col) {
     part(g, 0.09, 0.05, W * 0.44, CHROME, L / 2 + 0.05, y0 + bh * 0.46, 0);
     part(g, 0.06, 0.18, 0.62, CREAM, -L / 2 - 0.05, y0 + bh * 0.30, 0);
 
-    // Headlights, beam cones, taillights, brake glow, exhaust & side mirrors
+    // Upgraded Headlights, high-beam flash cones, dim/vivid taillights, recessed dual reverse lamps,
+    // amber corner turn-signal/hazard blinkers, exhaust & side mirrors.
     const nightMats = getNightMats();
+    const headMeshes = [];
+    const flashBeamMeshes = [];
     const tailMeshes = [];
     const brakeMeshes = [];
+    const reverseMeshes = [];
+    const reverseGlowMeshes = [];
+    const blinkerL = [];
+    const blinkerR = [];
     const dualLamp = st === 'classic' || st === 'muscle' || st === 'rally';
     [-1, 1].forEach(k => {
+      const bArr = k > 0 ? blinkerR : blinkerL;
+      // Crisp dual headlight lenses (outer + inner optics inside dark bezel)
       if (dualLamp) {
-        cyl(g, 0.11, 0.10, nightMats.headlight, L / 2 + 0.03, y0 + bh * 0.64, k * W * 0.34, 0, 0, PI / 2);
-        cyl(g, 0.09, 0.10, nightMats.headlight, L / 2 + 0.03, y0 + bh * 0.64, k * W * 0.22, 0, 0, PI / 2);
+        headMeshes.push(cyl(g, 0.105, 0.10, nightMats.headlight, L / 2 + 0.035, y0 + bh * 0.64, k * W * 0.35, 0, 0, PI / 2));
+        headMeshes.push(cyl(g, 0.088, 0.10, nightMats.headlight, L / 2 + 0.035, y0 + bh * 0.64, k * W * 0.22, 0, 0, PI / 2));
       } else {
-        part(g, 0.10, 0.17, 0.42, nightMats.headlight, L / 2 + 0.04, y0 + bh * 0.56, k * W * 0.33);
+        part(g, 0.08, 0.20, 0.44, DARK, L / 2 + 0.025, y0 + bh * 0.545, k * W * 0.33);
+        headMeshes.push(part(g, 0.095, 0.135, 0.19, nightMats.headlight, L / 2 + 0.042, y0 + bh * 0.578, k * W * 0.37));
+        headMeshes.push(part(g, 0.095, 0.125, 0.16, nightMats.headlight, L / 2 + 0.042, y0 + bh * 0.578, k * W * 0.26));
       }
-      const tail = part(g, 0.10, 0.17, 0.44, nightMats.taillight, -L / 2 - 0.04, y0 + bh * 0.56, k * W * 0.32);
-      tailMeshes.push(tail);
+      // Front amber corner blinker lens
+      bArr.push(part(g, 0.10, 0.10, 0.12, nightMats.blinkerOff, L / 2 + 0.035, y0 + bh * 0.43, k * (W * 0.44)));
+
+      // Rear housing bezel + dim-red outer taillight + recessed dual inner reverse lamp + outer amber corner blinker
+      part(g, 0.08, 0.21, 0.58, DARK, -L / 2 - 0.025, y0 + bh * 0.54, k * W * 0.31);
+      tailMeshes.push(part(g, 0.095, 0.145, 0.22, nightMats.taillight, -L / 2 - 0.044, y0 + bh * 0.575, k * W * 0.34));
+      reverseMeshes.push(part(g, 0.092, 0.085, 0.145, nightMats.reverseOff, -L / 2 - 0.042, y0 + bh * 0.59, k * W * 0.20));
+      bArr.push(part(g, 0.095, 0.095, 0.12, nightMats.blinkerOff, -L / 2 - 0.042, y0 + bh * 0.45, k * (W * 0.44)));
+
+      // Warm low-beam ground cone + brighter high-beam flash pulse cone
       const beam = new THREE.Mesh(BEAM_GEO, nightMats.beam);
-      beam.position.set(L / 2 + 3.25, 0.145, k * W * 0.34);
+      beam.position.set(L / 2 + 3.3, 0.145, k * W * 0.33);
       beam.visible = false;
       g.add(beam);
       registerBeamMesh(beam);
+
+      const fBeam = new THREE.Mesh(FLASH_BEAM_GEO, nightMats.beamFlash);
+      fBeam.position.set(L / 2 + 4.45, 0.155, k * W * 0.30);
+      fBeam.visible = false;
+      g.add(fBeam);
+      flashBeamMeshes.push(fBeam);
+
+      // Vivid crimson rear brake ground wash + subtle warm-white reverse wash (shown only while reversing)
       const bGlow = new THREE.Mesh(BRAKE_GLOW_GEO, nightMats.brakeGlow);
       bGlow.position.set(-L / 2 - 0.72, 0.145, k * W * 0.34);
       bGlow.visible = false;
       g.add(bGlow);
       brakeMeshes.push(bGlow);
+
+      const rGlow = new THREE.Mesh(REV_GLOW_GEO, nightMats.reverseGlow);
+      rGlow.position.set(-L / 2 - 0.56, 0.142, k * W * 0.20);
+      rGlow.visible = false;
+      g.add(rGlow);
+      reverseGlowMeshes.push(rGlow);
+
       if (!s.van && st !== 'garbage') {
         part(g, 0.20, 0.11, 0.16, bodyMat, s.cx + s.cl / 2 - 0.10, y0 + bh + 0.06, k * (W / 2 + 0.08), 0.02);
       }
@@ -545,8 +581,14 @@ export function veh(t, x, z, h, col) {
         cyl(g, 0.055, 0.22, CHROME, -L / 2 - 0.08, y0 + 0.08, k * W * 0.26, 0, 0, PI / 2);
       }
     });
+    g.userData.headMeshes = headMeshes;
+    g.userData.flashBeamMeshes = flashBeamMeshes;
     g.userData.tailMeshes = tailMeshes;
     g.userData.brakeMeshes = brakeMeshes;
+    g.userData.reverseMeshes = reverseMeshes;
+    g.userData.reverseGlowMeshes = reverseGlowMeshes;
+    g.userData.blinkerL = blinkerL;
+    g.userData.blinkerR = blinkerR;
 
     // Class-specific alloy wheels (cleanly seated inside carved wheel arches!)
     const wz = W / 2 - ws.w * 0.14;
@@ -728,15 +770,27 @@ export function veh(t, x, z, h, col) {
     wrecked: false, onFire: false, exploded: false, fuse: 0, hopY: 0, hopV: 0,
     wreckTilt: (Math.random() < 0.5 ? -1 : 1) * (b ? 0.14 : 0.055),
     r: s.L / 2, drv: false, stuck: 0, boat: b, name: s.n, sx: x, sz: z,
+    headMeshes: g.userData.headMeshes || [],
+    flashBeamMeshes: g.userData.flashBeamMeshes || [],
     tailMeshes: g.userData.tailMeshes || [],
     brakeMeshes: g.userData.brakeMeshes || [],
+    reverseMeshes: g.userData.reverseMeshes || [],
+    reverseGlowMeshes: g.userData.reverseGlowMeshes || [],
+    blinkerL: g.userData.blinkerL || [],
+    blinkerR: g.userData.blinkerR || [],
     mainRotor: g.userData.mainRotor || null,
     tailRotor: g.userData.tailRotor || null,
     prop: g.userData.prop || null,
     alt: 0,
     vy: 0,
     rotorSpin: 0,
-    lightState: 'idle'
+    lightState: 'idle',
+    flashT: 0,
+    highBeam: false,
+    turnSignal: 0,
+    hornCd: 0,
+    _headLit: false,
+    _blinkState: 0
   };
   Veh.list.push(v);
   return v;

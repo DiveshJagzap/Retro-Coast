@@ -1,4 +1,5 @@
 import { Aud } from '../audio/audio.js';
+import { Radio } from '../audio/radio.js';
 import { Save } from '../core/save.js';
 import { $ } from '../core/util.js';
 import { nextQ, resize, setQ } from '../engine/renderer.js';
@@ -11,6 +12,7 @@ import { CS, openSet, ov, toast, uiSet } from './ui.js';
 import { FullMap } from './fullmap.js';
 import { WeaponHUD } from './weaponCard.js';
 import { Missions } from '../missions/engine.js';
+import { Veh } from '../vehicles/vehicles.js';
 
 function bindTabs(containerId, btnAttr, paneAttr) {
   const wrap = $(containerId);
@@ -87,11 +89,12 @@ export function bindUI() {
   $('sm').oninput = e => { Save.d.vm = +e.target.value / 100; uiSet(); };
   $('ss').oninput = e => { Save.d.vs = +e.target.value / 100; uiSet(); };
   $('sw').oninput = e => { Save.d.va = +e.target.value / 100; uiSet(); };
+  if ($('sr')) $('sr').oninput = e => { Save.d.vr = +e.target.value / 100; uiSet(); };
   $('sx').onclick = $('snd').onclick = () => { Save.d.mute = Save.d.mute ? 0 : 1; uiSet(); Save.store(); };
   $('stest').onclick = () => { Aud.unlock(); Aud.bump(12); Controls.haptic(10); toast('SOUND TEST'); };
 
   // Save slider changes on release
-  ['sf', 'su', 'sop', 'sdz', 'sm', 'ss', 'sw'].forEach(i => $(i).onchange = () => Save.store());
+  ['sf', 'su', 'sop', 'sdz', 'sm', 'ss', 'sw', 'sr'].forEach(i => { const el = $(i); if (el) el.onchange = () => Save.store(); });
 
   // Reset settings to defaults (keeps cash/position)
   $('sdef').onclick = () => {
@@ -99,7 +102,7 @@ export function bindUI() {
       fov: 100, uiScale: 1, ctrlOpacity: 1, deadzone: 0.15, pixelMode: 0,
       moveMode: 'stick', driveMode: 'stick', swapSides: 0,
       haptics: 1, showFps: 0, showMm: 1, showHints: 1, aimLine: 1,
-      touchMode: 'auto', cs: 1, auto: 1, vm: 0.8, vs: 0.8, va: 0.5, mute: 0
+      touchMode: 'auto', cs: 1, auto: 1, vm: 0.8, vs: 0.8, va: 0.5, vr: 0.72, mute: 0
     });
     setQ('HIGH'); uiSet(); resize(); Save.store(); toast('SETTINGS RESET');
   };
@@ -108,6 +111,54 @@ export function bindUI() {
   $('use').addEventListener('pointerdown', e => { e.preventDefault(); Aud.unlock(); Aud.uiClick(); Controls.haptic(10); Game.use(); });
   const ad = $('air-drop');
   if (ad) ad.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Aud.unlock(); Aud.uiClick(); Controls.haptic(14); Missions.triggerAction(); });
+  const hn = $('horn');
+  if (hn) {
+    hn.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      hn.classList.add('dn');
+      Veh.honk(P.veh, true);
+    });
+    const upHn = () => hn.classList.remove('dn');
+    hn.addEventListener('pointerup', upHn);
+    hn.addEventListener('pointercancel', upHn);
+    hn.addEventListener('lostpointercapture', upHn);
+    hn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
+  }
+  const rb = $('radio-btn');
+  if (rb) {
+    rb.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      Aud.unlock(); Controls.haptic(8); Radio.cycle(1);
+    });
+    rb.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
+  }
+  const rp = $('radio-prev');
+  if (rp) {
+    rp.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      Aud.unlock(); Controls.haptic(8); Radio.cycle(-1);
+    });
+    rp.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
+  }
+  const rs = $('radio-skip');
+  if (rs) {
+    rs.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      Aud.unlock(); Controls.haptic(8); Radio.nextTrack(1);
+    });
+    rs.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
+  }
+  const rd = $('radio-dial');
+  if (rd) {
+    rd.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      Aud.unlock(); Aud.uiClick(); Controls.haptic(8); Radio.toggleTuner();
+    });
+    rd.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
+  }
+  if ($('rtuner-close')) $('rtuner-close').onclick = () => Radio.setTunerOpen(false);
+  if ($('rtuner-prev-song')) $('rtuner-prev-song').onclick = () => { Aud.unlock(); Radio.nextTrack(-1); };
+  if ($('rtuner-next-song')) $('rtuner-next-song').onclick = () => { Aud.unlock(); Radio.nextTrack(1); };
 
   const tryUnlockAudio = () => {
     if (Aud.unlock() && Aud.c && Aud.c.state === 'running') {
@@ -205,13 +256,15 @@ export function bindUI() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       flushSave();
+      Radio.suspend();
       Aud.suspend();
       if (Game.playing) Game.pause(true);
     } else if (!Game.paused) {
       Aud.resume();
+      Radio.resume();
     }
   });
-  addEventListener('pagehide', () => { flushSave(); Aud.suspend(); });
+  addEventListener('pagehide', () => { flushSave(); Radio.suspend(); Aud.suspend(); });
   addEventListener('beforeunload', flushSave);
 
   setQ(Save.d.q);

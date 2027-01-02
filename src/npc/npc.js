@@ -245,6 +245,28 @@ export const NPC = {
     return { witnesses, fled };
   },
 
+  // Commit 1 horn hook: nearby pedestrians jump/turn away and hurry clear of the honking vehicle
+  onHorn(x, z, radius = 22) {
+    let reacted = 0;
+    for (let i = 0; i < this.list.length; i++) {
+      const n = this.list[i];
+      if (n.special) continue;
+      const dx = n.x - x, dz = n.z - z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > radius || n.state === 'FLEE' || n.state === 'DODGE') continue;
+      const away = dist > 0.1 ? Math.atan2(dx, dz) : Math.random() * 2 * PI;
+      n.state = 'DODGE';
+      n.dodgeDur = 0.56;
+      n.stateT = n.dodgeDur;
+      n.dodgeDx = Math.sin(away);
+      n.dodgeDz = Math.cos(away);
+      n.yaw = away;
+      n.reJoin = n.mv === 1;
+      reacted++;
+    }
+    return reacted;
+  },
+
   // Start a 3.5-5.0 s calling-police witness timer (player can flee > 38 m or knock witness out to cancel)
   startWitnessCall(x, z, kind = 'HIT PEDESTRIAN', radius = 26) {
     let best = null;

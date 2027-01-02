@@ -1,4 +1,5 @@
 import { Aud } from '../audio/audio.js';
+import { Radio } from '../audio/radio.js';
 import { Save } from '../core/save.js';
 import { $ } from '../core/util.js';
 import { setQ } from '../engine/renderer.js';
@@ -51,11 +52,17 @@ export function uiSet() {
   $('sm').value = Math.round(d.vm * 100); $('smv').textContent = Math.round(d.vm * 100) + '%';
   $('ss').value = Math.round(d.vs * 100); $('ssv').textContent = Math.round(d.vs * 100) + '%';
   $('sw').value = Math.round(d.va * 100); $('swv').textContent = Math.round(d.va * 100) + '%';
+  if ($('sr') && $('srv')) {
+    const vr = d.vr == null ? 0.72 : d.vr;
+    $('sr').value = Math.round(vr * 100);
+    $('srv').textContent = Math.round(vr * 100) + '%';
+  }
   $('sx').textContent = 'SOUND: ' + (d.mute ? 'OFF' : 'ON');
   $('snd').textContent = d.mute ? 'MUTE' : 'SND';
 
   Controls.applyLayout();
   Aud.amb();
+  Radio.syncVolume();
 }
 
 export function toast(t) {

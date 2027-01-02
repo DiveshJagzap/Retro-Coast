@@ -2,6 +2,23 @@
 
 All notable changes to **RETRO COAST — KEY LENTO** are recorded here.
 
+## [0.18.1] — 2027-01-02 (Overhaul Commit 1: Smart Traffic AI, Horns & Upgraded Car Lights)
+### Added
+- **Driver Personalities & Anti-Gridlock Traffic AI** (`src/vehicles/traffic.js`): Added `calm`, `normal`, `fast`, and `cautious` driver profiles with varied cruise speeds, following gaps, reaction delays, smooth velocity-tracking accel/braking curves, intersection cross-traffic yielding, pre-turn amber blinkers, and lateral steer-around bypasses when blocked.
+- **Class-Based Vehicle Horns & Headlight Flashing** (`src/audio/audio.js`, `src/vehicles/vehicles.js`, `src/npc/npc.js`): Added `Aud.horn()` with distinct synthesized sounds for `compact`, `sedan`, `truck`, `airhorn`, `classic`, `police`, and `boat`, plus `H` / touch `HORN` / gamepad `L3`, `L` high-beam toggle on ground cars, AI road-block horn + double headlight flash warnings, and a lightweight `NPC.onHorn()` step-aside hook.
+- **Upgraded 3D Vehicle Lighting** (`src/vehicles/models.js`, `src/world/nightLights.js`): Shared zero-extra-shadow materials for crisp dual headlight lenses + high-beam flash cones, dim-red running taillights vs. vivid crimson brake lights with soft rear wash, recessed dual reverse-lamp lenses + warm-white wash shown strictly while reversing, and pulsing amber corner turn-signal/hazard blinkers.
+
+## [0.18.0] — 2027-01-02 (Stage 31: In-Car Procedural Synth Radio — 20 Stations / 60 Songs)
+### Added
+- **Procedural Web Audio Synth Radio** (`src/audio/radio.js`): Lightweight zero-MP3 lookahead sequencer (`25 ms` tick, `110 ms` window) that runs strictly while inside a vehicle and stops immediately on exit, pause, tab hide, or `OFF`.
+  - **OFF + 20 distinct genre stations & 60 unique original songs** (`3` songs per station with auto-advance after 16 bars): *Sunset FM*, *Key Vibes*, *Heat Wave*, *Lento Country*, *Palm Vapor*, *Brick City*, *Coral House*, *Pier DnB*, *Late Lo-Fi*, *Bossa Bay*, *Gulf Rock*, *Neon Disco*, *Bridge Techno*, *Harbor Jazz*, *Lagoon Drift*, *Calle Salsa*, *Pixel 8-Bit*, *Dock Blues*, *Sky Trance*, and *Surf Breaker*.
+  - Analog dial-click tuning blip when switching stations or tracks.
+- **Cross-Device Controls, Song Skip & 20-Station Tuner UI** (`index.html`, `src/styles/main.css`, `src/ui/bindings.js`, `src/input/input.js`, `src/input/controls.js`):
+  - Dashboard `#radio-row` (`#radio-prev`, `#radio-btn`, `#radio-skip`, `#radio-dial`) inside the vehicle speedometer bar, `R` / `Shift+R` station stepping, `[` / `]` song skipping, `U` tuner overlay toggle, and gamepad D-pad Right while driving/flying (`R` still reloads and `[`/`]` cycle weapons on foot).
+  - Sleek cream/ink `#radio-toast` frequency dial showing station badge, name, genre, active song title/artist, track `1–3/3`, and station `1–20/20`.
+  - Responsive `#rtuner` 20-station grid overlay (3 columns desktop, 2 columns compact mobile) with direct station jump and prev/next song buttons.
+- **Volume & Save Persistence** (`src/core/save.js`, `src/ui/ui.js`): Persists `Save.d.radio` (`0..20`) and `Save.d.vr` (new `RADIO` slider in Settings → `AUDIO`) while respecting `MASTER` (`Save.d.vm`) and `MUTE` (`Save.d.mute`).
+
 ## [0.17.0] — 2027-01-02 (Stage 30: Full Web Audio SFX Engine)
 ### Added
 - **Multi-bus Web Audio mixer & master limiter** (`src/audio/audio.js`, `src/ui/ui.js`): Separate `master`, `sfxBus`, `engineBus`, and `ambBus` gain nodes routed through a soft `DynamicsCompressorNode` limiter so simultaneous collisions, shots, and sirens never clip. Wired cleanly to Settings → `AUDIO` (`MASTER`, `SFX`, `AMBIENT`, `SOUND` mute) and `visibilitychange` / `pagehide` lifecycle hooks.

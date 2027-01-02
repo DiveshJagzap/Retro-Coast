@@ -10,7 +10,10 @@ import { P } from '../player/player.js';
 import { Weapons } from '../player/weapons.js';
 import { elev } from '../world/geometry.js';
 import { Controls } from './controls.js';
+import { Radio } from '../audio/radio.js';
 import { Missions } from '../missions/engine.js';
+import { Veh } from '../vehicles/vehicles.js';
+import { isAircraft } from '../vehicles/flight.js';
 
 export const In = { k: {}, jx: 0, jy: 0, run: false, fire: false, fireQueued: false };
 const _touchResets = [];
@@ -43,14 +46,15 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'Escape') {
-    if (FullMap.isOpen) FullMap.close();
+    if (Radio.tunerOpen) Radio.setTunerOpen(false);
+    else if (FullMap.isOpen) FullMap.close();
     else if (Shops.isOpen) Shops.close();
     else if (Weapons.deckOpen) Weapons.setDeckOpen(false);
     else Game.pause(!Game.paused);
   } else if (e.code === 'KeyP') {
-    if (!FullMap.isOpen && !Shops.isOpen) Game.pause(!Game.paused);
+    if (!FullMap.isOpen && !Shops.isOpen && !Radio.tunerOpen) Game.pause(!Game.paused);
   } else if (e.code === 'KeyE' || e.code === 'Enter') {
-    if (Game.playing && !Game.paused && !Shops.isOpen) Game.use();
+    if (Game.playing && !Game.paused && !Shops.isOpen && !Radio.tunerOpen) Game.use();
   } else if (e.code === 'KeyG') {
     if (Game.playing && !Game.paused && !Shops.isOpen && !FullMap.isOpen) Missions.triggerAction();
   } else if (e.code === 'KeyF') {
@@ -58,22 +62,35 @@ addEventListener('keydown', e => {
       In.fireQueued = true;
     }
   } else if (e.code === 'KeyR') {
-    if (Game.playing && !Game.paused && !Shops.isOpen && !FullMap.isOpen && !P.veh) {
-      Weapons.startReload();
+    if (Game.playing && !Game.paused && !Shops.isOpen && !FullMap.isOpen) {
+      if (P.veh) Radio.cycle(e.shiftKey ? -1 : 1);
+      else Weapons.startReload();
     }
+  } else if (e.code === 'KeyH') {
+    if (Game.playing && !Game.paused && !Shops.isOpen && !FullMap.isOpen && P.veh) Veh.honk(P.veh, true);
+  } else if (e.code === 'KeyL') {
+    if (Game.playing && !Game.paused && !Shops.isOpen && !FullMap.isOpen && P.veh && !isAircraft(P.veh)) Veh.toggleHighBeam(P.veh);
+  } else if (e.code === 'KeyU') {
+    if (Game.playing && !Game.paused && !Shops.isOpen && !FullMap.isOpen && P.veh) Radio.toggleTuner();
   } else if (e.code === 'Tab') {
     if (Game.playing && !Game.paused && !Shops.isOpen && !FullMap.isOpen && !P.veh) Weapons.toggleDeck();
   } else if (e.code === 'BracketLeft') {
-    if (Game.playing && !Game.paused && !Shops.isOpen && !FullMap.isOpen && !P.veh) Weapons.cycle(-1);
+    if (Game.playing && !Game.paused && !Shops.isOpen && !FullMap.isOpen) {
+      if (P.veh) Radio.nextTrack(-1);
+      else Weapons.cycle(-1);
+    }
   } else if (e.code === 'BracketRight') {
-    if (Game.playing && !Game.paused && !Shops.isOpen && !FullMap.isOpen && !P.veh) Weapons.cycle(1);
+    if (Game.playing && !Game.paused && !Shops.isOpen && !FullMap.isOpen) {
+      if (P.veh) Radio.nextTrack(1);
+      else Weapons.cycle(1);
+    }
   } else if (e.code >= 'Digit1' && e.code <= 'Digit7') {
     if (Game.playing && !Game.paused && !Shops.isOpen && !FullMap.isOpen && !P.veh) {
       Weapons.select(Number(e.code.slice(5)) - 1, false);
       Weapons.setDeckOpen(false);
     }
   } else if (e.code === 'KeyM') {
-    if (Game.playing) FullMap.toggle();
+    if (Game.playing && !Radio.tunerOpen) FullMap.toggle();
   } else if (e.code === 'KeyN') {
     Save.d.mute = Save.d.mute ? 0 : 1;
     uiSet(); Save.store();
@@ -234,7 +251,7 @@ export function bindTouchControls() {
   }
 
   // Unified PC + Mobile canvas aiming & firing (never drops fast clicks or touch taps!)
-  const isUiTarget = t => Boolean(t && t.closest && t.closest('#hud button, #wcard-wrap, #wdeck, #mm, .ov, #shop, #joy, #dpad, #steer, #aimpad, #hint, #rld-btn, #air-drop, #m-banner, #m-obj, #m-brief, #m-result'));
+  const isUiTarget = t => Boolean(t && t.closest && t.closest('#hud button, #wcard-wrap, #wdeck, #mm, .ov, #shop, #joy, #dpad, #steer, #aimpad, #hint, #rld-btn, #air-drop, #horn, #radio-row, #radio-btn, #radio-toast, #rtuner, #m-banner, #m-obj, #m-brief, #m-result'));
   let firePid = null;
   _touchResets.push(() => { firePid = null; });
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Aud } from '../audio/audio.js';
+import { Radio } from '../audio/radio.js';
 import { CamC } from '../camera/camera.js';
 import { PI } from '../core/util.js';
 import { getToonGradientMap } from '../engine/textures.js';
@@ -13,6 +14,61 @@ import { Game } from '../game/game.js';
 import { Dust } from './dust.js';
 import { Traffic } from './traffic.js';
 import { SAFE_EXIT_ALT, isAircraft, updateFlight } from './flight.js';
+import { NPC } from '../npc/npc.js';
+
+export function getHornKind(v) {
+  if (!v || !v.s) return 'sedan';
+  if (v.boat || v.s.boat) return 'boat';
+  const st = v.s.style || '';
+  if (st === 'police' || st === 'ambulance' || st === 'firetruck' || st === 'swat') return 'police';
+  if (st === 'garbage' || st === 'dumptruck' || st === 'schoolbus' || st === 'flatbed' || st === 'towtruck' || st === 'monstercar') return 'airhorn';
+  if (st === 'classic' || st === 'lowrider' || st === 'wagon' || st === 'limo') return 'classic';
+  if (st === 'pickup' || st === 'suv' || st === 'van' || st === 'panelvan' || st === 'minivan' || st === 'frosty') return 'truck';
+  if (st === 'compact' || st === 'hatch' || st === 'buggy' || st === 'golfcart' || v.s.bike) return 'compact';
+  return 'sedan';
+}
+
+function setTailState(v, nextState, nm) {
+  if (v.lightState === nextState) return;
+  v.lightState = nextState;
+  const isBrake = nextState === 'brake';
+  const isRev = nextState === 'rev';
+  const tm = isBrake ? nm.brake : nm.taillight;
+  if (v.tailMeshes) for (let i = 0; i < v.tailMeshes.length; i++) v.tailMeshes[i].material = tm;
+  if (v.brakeMeshes) for (let i = 0; i < v.brakeMeshes.length; i++) v.brakeMeshes[i].visible = isBrake;
+  const rm = isRev ? nm.reverseOn : nm.reverseOff;
+  if (v.reverseMeshes) for (let i = 0; i < v.reverseMeshes.length; i++) v.reverseMeshes[i].material = rm;
+  if (v.reverseGlowMeshes) for (let i = 0; i < v.reverseGlowMeshes.length; i++) v.reverseGlowMeshes[i].visible = isRev;
+}
+
+function updateLights(v, dt, T, nm) {
+  if (v.hornCd > 0) v.hornCd = Math.max(0, v.hornCd - dt);
+  if (v.wrecked || v.exploded) return;
+
+  // Double high-beam flash pulse (0.58 s -> ON, OFF, ON, OFF)
+  if (v.flashT > 0) v.flashT = Math.max(0, v.flashT - dt);
+  const flashPulse = v.flashT > 0 && ((v.flashT > 0.43) || (v.flashT > 0.14 && v.flashT < 0.29));
+  const headLit = Boolean(v.highBeam || flashPulse);
+  if (v._headLit !== headLit) {
+    v._headLit = headLit;
+    const hm = headLit ? nm.headlightFlash : nm.headlight;
+    if (v.headMeshes) for (let i = 0; i < v.headMeshes.length; i++) v.headMeshes[i].material = hm;
+    if (v.flashBeamMeshes) for (let i = 0; i < v.flashBeamMeshes.length; i++) v.flashBeamMeshes[i].visible = headLit;
+  }
+
+  // Turn signal / hazard blinkers (~1.3 Hz pulse); hazards auto-blink on damaged or abandoned-on-road vehicles
+  const hazardAuto = (v.dmgStage || 0) >= 2 || (!v.drv && !v.ai && !v.parked && !v.boat && v.occupied === false && v.abandoned);
+  const sig = hazardAuto ? 2 : (v.turnSignal || 0);
+  const onPhase = sig !== 0 && ((Math.floor(T * 2.6 + (v.x || 0) * 0.13) & 1) === 0);
+  const blinkCode = !onPhase ? 0 : sig;
+  if (v._blinkState !== blinkCode) {
+    v._blinkState = blinkCode;
+    const lMat = (blinkCode === -1 || blinkCode === 2) ? nm.blinkerOn : nm.blinkerOff;
+    const rMat = (blinkCode === 1 || blinkCode === 2) ? nm.blinkerOn : nm.blinkerOff;
+    if (v.blinkerL) for (let i = 0; i < v.blinkerL.length; i++) v.blinkerL[i].material = lMat;
+    if (v.blinkerR) for (let i = 0; i < v.blinkerR.length; i++) v.blinkerR[i].material = rMat;
+  }
+}
 
 // Stage 16: Dedicated shared charred wreck materials (never mutate globally cached TM.m() materials).
 let WRECK_BODY_MAT = null;
@@ -51,7 +107,11 @@ function applyWreck(v) {
   if (v.driverMesh) v.driverMesh.visible = false;
   v.lightState = 'off';
   const wm = getWreckMats();
-  const skip = new Set(v.brakeMeshes || []);
+  const skip = new Set([
+    ...(v.brakeMeshes || []),
+    ...(v.reverseGlowMeshes || []),
+    ...(v.flashBeamMeshes || [])
+  ]);
   v.g.traverse(obj => {
     if (!obj.isMesh || skip.has(obj)) return;
     if (obj.material && obj.material.side === THREE.BackSide) return;
@@ -63,6 +123,11 @@ function applyWreck(v) {
     obj.material = (c === 0x1b1024 || c === 0x1e1828 || c === 0x2b2435 || c === 0x2d5875 || c === 0x5ab0cc || c === 0x3b6f8c || c === 0x7fd4e8 || c === 0xfff0a3 || c === 0xd62828) ? wm.dark : wm.body;
   });
   v.brakeMeshes && v.brakeMeshes.forEach(m => { m.visible = false; });
+  v.reverseGlowMeshes && v.reverseGlowMeshes.forEach(m => { m.visible = false; });
+  v.flashBeamMeshes && v.flashBeamMeshes.forEach(m => { m.visible = false; });
+  v.turnSignal = 0;
+  v.flashT = 0;
+  v.highBeam = false;
   v.g.rotation.z = v.wreckTilt || 0.055;
   if (!v.boat) v.g.position.y = -0.06;
 }
@@ -88,16 +153,47 @@ export const Veh = {
     P.veh = v;
     v.drv = true;
     v.ai = 0;
+    v.abandoned = false;
+    v.turnSignal = 0;
     P.g.visible = false;
     const air = isAircraft(v);
     Controls.set(air ? 'air' : 'drive');
     if (typeof document !== 'undefined' && document.activeElement && document.activeElement.blur) document.activeElement.blur();
     Aud.init();
     if (Aud.c && Aud.c.resume) Aud.c.resume();
+    Radio.onEnterVehicle();
     if (!stolen) {
       const msg = v.wrecked ? `${v.name} (WRECKED)` : air ? `${v.name} — ${v.s.plane ? 'W/GAS TO FLY • SPACE/UP TO CLIMB' : 'UP/DOWN/LAND'}` : v.name;
       toast(msg);
     }
+  },
+  flashLights(v, dur = 0.58) {
+    if (!v || v.wrecked || v.exploded || v.boat) return;
+    v.flashT = Math.max(v.flashT || 0, dur);
+  },
+  honk(v = P.veh, isPlayer = true) {
+    if (!v || v.wrecked || v.exploded) return false;
+    if (!isPlayer && (v.hornCd || 0) > 0) return false;
+    const kind = getHornKind(v);
+    const dist = isPlayer ? 0 : Math.hypot(v.x - P.x, v.z - P.z);
+    if (isPlayer) {
+      Aud.unlock();
+      Controls.haptic(10);
+      this.flashLights(v, 0.52);
+    } else {
+      v.hornCd = 2.6 + Math.random() * 1.8;
+      this.flashLights(v, 0.58);
+    }
+    const played = Aud.horn(kind, dist, isPlayer);
+    NPC.onHorn(v.x, v.z, isPlayer ? 24 : 17, kind);
+    return played;
+  },
+  toggleHighBeam(v = P.veh) {
+    if (!v || v.wrecked || v.exploded || v.boat || isAircraft(v)) return false;
+    v.highBeam = !v.highBeam;
+    if (v.highBeam) toast('HIGH BEAMS ON');
+    else toast('LOW BEAMS');
+    return v.highBeam;
   },
   exit() {
     const v = P.veh;
@@ -109,8 +205,11 @@ export const Veh = {
     for (const o of [2.6, -2.6, 4.2, -4.2]) {
       const x = v.x - Math.cos(v.h) * o, z = v.z + Math.sin(v.h) * o;
       if (P.ok(x, z, v)) {
-        P.x = x; P.z = z; v.drv = false; P.veh = null; P.g.visible = true;
+        P.x = x; P.z = z; v.drv = false; v.turnSignal = 0;
+        if (!v.parked && !v.boat && !isAircraft(v)) v.abandoned = true;
+        P.veh = null; P.g.visible = true;
         P.vx = P.vz = 0; P.g.position.set(x, 0.12, z); Controls.set('walk');
+        Radio.onExitVehicle();
         return;
       }
     }
@@ -122,6 +221,7 @@ export const Veh = {
           if (P.ok(x, z, v)) {
             P.x = x; P.z = z; v.drv = false; P.veh = null; P.g.visible = true;
             P.vx = P.vz = 0; P.g.position.set(x, 0.12, z); Controls.set('walk');
+            Radio.onExitVehicle();
             return;
           }
         }
@@ -258,12 +358,13 @@ export const Veh = {
         continue;
       }
 
+      updateLights(v, dt, T, nm);
+
       if (!d && v.vx * v.vx + v.vz * v.vz < 0.0025) {
         v.vx = v.vz = 0;
-        if (!v.wrecked && v.lightState && v.lightState !== 'idle') {
-          v.lightState = 'idle';
-          v.tailMeshes && v.tailMeshes.forEach(m => m.material = nm.taillight);
-          v.brakeMeshes && v.brakeMeshes.forEach(m => m.visible = false);
+        if (!v.wrecked) {
+          // Keep vivid crimson brake lights on while AI car is actively stopped behind traffic/player
+          setTailState(v, v.ai && v.aiBraking ? 'brake' : 'idle', nm);
         }
         if (v.boat) {
           v.g.position.y = (v.wrecked ? -0.45 : -0.25) + Math.sin(T * (v.wrecked ? 1.4 : 2) + v.x) * (v.wrecked ? 0.03 : 0.05) + (v.hopY || 0);
@@ -305,14 +406,11 @@ export const Veh = {
         v.vz = fz * vf + lz * vl;
       }
 
-      if (d && !v.wrecked && v.tailMeshes && v.tailMeshes.length) {
-        const nextState = th < 0 && vf < -0.3 ? 'rev' : (brk || (th < 0 && vf > 0.2)) ? 'brake' : 'idle';
-        if (v.lightState !== nextState) {
-          v.lightState = nextState;
-          const tm = nextState === 'rev' ? nm.reverse : nextState === 'brake' ? nm.brake : nm.taillight;
-          v.tailMeshes.forEach(m => m.material = tm);
-          v.brakeMeshes && v.brakeMeshes.forEach(m => m.visible = nextState === 'brake');
-        }
+      if (!v.wrecked && v.tailMeshes && v.tailMeshes.length) {
+        const nextState = d
+          ? (th < 0 && vf < -0.25 ? 'rev' : (brk || (th < 0 && vf > 0.15)) ? 'brake' : 'idle')
+          : (v.ai && v.aiBraking ? 'brake' : 'idle');
+        setTailState(v, nextState, nm);
       }
 
       if (d && Math.abs(vf) > 0.3) {

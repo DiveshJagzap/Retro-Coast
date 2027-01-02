@@ -35,7 +35,7 @@ Honest status of all **52 stages** in `ROADMAP.md`.
 | 28 | Seaplane & Helicopter Flight Controls | Phase 4 | **DONE** |
 | 29 | Mission 2: Air Drop | Phase 4 | **DONE** |
 | 30 | Full Web Audio SFX Engine | Phase 5 | **DONE** |
-| 31 | In-Car Procedural Synth Radio | Phase 5 | NOT STARTED |
+| 31 | In-Car Procedural Synth Radio *(20 stations / 60 original songs)* | Phase 5 | **DONE** |
 | 32 | Starter Interiors (Diner, Pawn/Gun Shop & Safe House) | Phase 5 | NOT STARTED |
 | 33 | Cross-Platform Performance & Quality Tiers | Phase 5 | NOT STARTED |
 | 34 | Dynamic Chunk Streaming | Phase 5 | NOT STARTED |
@@ -59,4 +59,4 @@ Honest status of all **52 stages** in `ROADMAP.md`.
 | 52 | Story Campaign Finale & Credits | Phase 6 | NOT STARTED |
 
 ## Immediate Next Milestone
-Wait for go-ahead, then build and verify **Stage 31 — In-Car Procedural Synth Radio** (`OFF` + *Sunset FM*, *Key Vibes*, *Heat Wave*, *Lento Country* per `ROADMAP.md`).
+Wait for go-ahead, then build and verify **Stage 32 — Starter Interiors (Diner, Pawn/Gun Shop & Safe House)** (per `ROADMAP.md`).

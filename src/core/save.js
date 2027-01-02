@@ -18,6 +18,8 @@ const DEFAULTS = {
   vm: 0.8,
   vs: 0.8,
   va: 0.5,
+  vr: 0.72,
+  radio: 1,            // 0=OFF, 1=Sunset FM, 2=Key Vibes, 3=Heat Wave, 4=Lento Country
   mute: 0,
   cs: 1,
   auto: 1,
@@ -66,6 +68,8 @@ function migrateSave(raw) {
     vm: Math.max(0, Math.min(1, num(raw.vm, DEFAULTS.vm))),
     vs: Math.max(0, Math.min(1, num(raw.vs, DEFAULTS.vs))),
     va: Math.max(0, Math.min(1, num(raw.va, DEFAULTS.va))),
+    vr: Math.max(0, Math.min(1, num(raw.vr, DEFAULTS.vr))),
+    radio: Math.max(0, Math.min(20, Math.round(num(raw.radio, DEFAULTS.radio)))),
     moveMode: raw.moveMode === 'dpad' ? 'dpad' : 'stick',
     driveMode: raw.driveMode === 'arrows' ? 'arrows' : 'stick',
     touchMode: ['auto', 'always', 'off'].includes(raw.touchMode) ? raw.touchMode : 'auto',
@@ -147,6 +151,7 @@ export const Save = {
     this.d.doneMissions = [];
     this.d.mag = { ...DEFAULTS.mag };
     this.d.ammo = { ...DEFAULTS.ammo };
+    this.d.radio = 1;
   }
 };
 

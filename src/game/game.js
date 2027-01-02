@@ -1,3 +1,4 @@
+import { Radio } from '../audio/radio.js';
 import { CamC } from '../camera/camera.js';
 import { Save } from '../core/save.js';
 import { $ } from '../core/util.js';
@@ -69,6 +70,9 @@ export const Game = {
     $('hud').style.display = 'block';
     $('hint').style.display = Save.d.showHints ? 'block' : 'none';
     if (P.veh) { P.veh.drv = false; P.veh = null; P.g.visible = true; }
+    Radio.onExitVehicle();
+    Radio.initFromSave();
+    Radio.setPaused(false);
     Wanted.reset();
     Combat.reset();
     Shops.reset();
@@ -80,6 +84,7 @@ export const Game = {
     clearInput();
     this.playing = true;
     this.paused = false;
+    this._wasInVeh = false;
     this.hud();
     WeaponHUD.render();
     this.syncSaveInfo();
@@ -97,7 +102,12 @@ export const Game = {
     const inVeh = Boolean(P.veh);
     if (inVeh !== this._wasInVeh) {
       this._wasInVeh = inVeh;
-      if (inVeh) Weapons.setDeckOpen(false);
+      if (inVeh) {
+        Weapons.setDeckOpen(false);
+        if (!Radio.inVehicle) Radio.onEnterVehicle();
+      } else if (Radio.inVehicle) {
+        Radio.onExitVehicle();
+      }
       WeaponHUD.render();
     }
     const mkr = P.veh ? null : Missions.nearMarker;
@@ -201,6 +211,7 @@ export const Game = {
       return;
     }
     this.paused = p;
+    Radio.setPaused(p);
     if (p) { clearInput(); Weapons.setDeckOpen(false); this.save(false); }
     ov(p ? 'pause' : 'none');
   },
@@ -220,9 +231,11 @@ export const Game = {
   title() {
     this.paused = false;
     this.playing = false;
+    this._wasInVeh = false;
     clearInput();
     Weapons.setDeckOpen(false);
     if (P.veh) { P.veh.drv = false; P.veh = null; P.g.visible = true; }
+    Radio.onExitVehicle();
     Wanted.reset();
     Combat.reset();
     Shops.reset();

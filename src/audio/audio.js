@@ -25,7 +25,7 @@ export const Aud = {
   g2: null,
   nb: null,
   _lfo: null,
-  _cd: { screech: -1, bump: -1, step: -1, ui: -1, siren: -1 },
+  _cd: { screech: -1, bump: -1, step: -1, ui: -1, siren: -1, horn: -1, aiHorn: -1 },
 
   init() {
     if (this.c) return true;
@@ -36,7 +36,7 @@ export const Aud = {
       const c = new Ctx();
       this.c = c;
       this.limiter = null;
-      this._cd = { screech: -1, bump: -1, step: -1, ui: -1, siren: -1 };
+      this._cd = { screech: -1, bump: -1, step: -1, ui: -1, siren: -1, horn: -1, aiHorn: -1 };
 
       // Gain bus hierarchy: sfxBus / engineBus / ambBus -> master -> (optional limiter) -> destination
       const master = c.createGain();
@@ -444,6 +444,74 @@ export const Aud = {
 
   sirenChirp(hi = true) {
     this.sirenDoppler(18, 0, hi);
+  },
+
+  // Distinct Web Audio vehicle horn synthesis by class with distance attenuation & anti-spam cooldowns
+  horn(kind = 'sedan', dist = 0, isPlayer = false) {
+    if (!this._sfxReady()) return false;
+    const d = Math.max(0, fin(dist, 0));
+    if (d > 68) return false;
+    const key = isPlayer ? 'horn' : 'aiHorn';
+    if (!this._canPlay(key, isPlayer ? 0.24 : 0.36)) return false;
+
+    const c = this.c;
+    const t = c.currentTime;
+    const dest = this._sfxTarget();
+    const att = Math.max(0, 1 - d / 68);
+    const scale = clamp(0.28 + 0.72 * att * att, 0.08, 1.0) * (isPlayer ? 1.0 : 0.78);
+
+    const playTone = (f0, f1, off, dur, type, gain, lpFreq = 2600) => {
+      const o = c.createOscillator();
+      const lp = c.createBiquadFilter();
+      const g = c.createGain();
+      const st = t + off;
+      o.type = type;
+      o.frequency.setValueAtTime(safeFreq(f0), st);
+      if (f1 !== f0) o.frequency.linearRampToValueAtTime(safeFreq(f1), st + dur);
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(safeFreq(lpFreq), st);
+      g.gain.setValueAtTime(safeGain(gain * scale), st);
+      g.gain.setValueAtTime(safeGain(gain * scale), st + Math.max(0.01, dur * 0.72));
+      g.gain.exponentialRampToValueAtTime(0.001, st + dur);
+      o.connect(lp);
+      lp.connect(g);
+      g.connect(dest);
+      o.start(st);
+      o.stop(st + dur + 0.02);
+    };
+
+    if (kind === 'police') {
+      // Crisp double emergency siren chirp
+      playTone(680, 1180, 0, 0.12, 'sawtooth', 0.18, 2800);
+      playTone(740, 1240, 0.15, 0.14, 'sawtooth', 0.18, 2800);
+    } else if (kind === 'airhorn') {
+      // Heavy truck/bus/dump booming dual air horn
+      playTone(138, 136, 0, 0.42, 'sawtooth', 0.24, 1500);
+      playTone(174, 172, 0, 0.42, 'sawtooth', 0.21, 1600);
+      playTone(207, 205, 0, 0.40, 'triangle', 0.12, 1400);
+    } else if (kind === 'classic') {
+      // Vintage coastal "awooga" dual-horn slide
+      playTone(215, 420, 0, 0.16, 'sawtooth', 0.18, 2100);
+      playTone(420, 290, 0.16, 0.18, 'sawtooth', 0.16, 1900);
+      playTone(322, 540, 0.02, 0.14, 'triangle', 0.11, 2200);
+    } else if (kind === 'truck') {
+      // Deeper resonant pickup / SUV / van dual-tone honk
+      playTone(293.66, 292, 0, 0.24, 'sawtooth', 0.19, 1850);
+      playTone(369.99, 368, 0, 0.24, 'sawtooth', 0.16, 1950);
+    } else if (kind === 'compact') {
+      // Bright cheeky compact / bike beep
+      playTone(540, 536, 0, 0.13, 'square', 0.13, 2400);
+      playTone(680, 676, 0, 0.13, 'triangle', 0.11, 2400);
+    } else if (kind === 'boat') {
+      // Deep coastal boat foghorn
+      playTone(104, 102, 0, 0.52, 'sawtooth', 0.22, 920);
+      playTone(156, 154, 0, 0.50, 'triangle', 0.15, 1100);
+    } else {
+      // Standard sedan / sports dual-tone car horn
+      playTone(392.0, 390, 0, 0.22, 'sawtooth', 0.17, 2200);
+      playTone(493.88, 492, 0, 0.22, 'sawtooth', 0.15, 2200);
+    }
+    return true;
   },
 
   // Crisp retro UI click for menus, tabs, settings, and HUD buttons
